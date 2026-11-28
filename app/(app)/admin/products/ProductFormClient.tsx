@@ -398,7 +398,12 @@ export default function ProductFormClient({ initialData }: ProductFormProps) {
                     {ebookPages.length} {ebookPages.length === 1 ? 'page' : 'pages'} uploaded
                   </span>
                 </div>
-                <AdminAssetInput kind='ebook' onUpload={keys => setEbookPages(current => [...current, ...keys])} />
+                {/* A new PDF replaces the current pages. */}
+                <AdminAssetInput
+                  kind='ebook'
+                  onStart={() => setEbookPages([])}
+                  onUpload={keys => setEbookPages(current => [...current, ...keys])}
+                />
                 {!!ebookPages.length && (
                   <div className='grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4'>
                     {ebookPages.map((key, index) => (
@@ -421,7 +426,7 @@ export default function ProductFormClient({ initialData }: ProductFormProps) {
                   </div>
                 )}
                 <div className='flex flex-wrap items-center justify-between gap-3'>
-                  <p className='text-base text-slate-500'>New pages are added after the existing pages. Save the product to apply changes.</p>
+                  <p className='text-base text-slate-500'>Uploading a new PDF replaces the current pages. Save the product to apply changes.</p>
                   {!!ebookPages.length && (
                     <button type='button' onClick={() => setEbookPages([])}
                       className='inline-flex shrink-0 items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-base font-semibold text-red-700 transition-colors hover:bg-red-100'>

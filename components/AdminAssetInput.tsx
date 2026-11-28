@@ -3,9 +3,11 @@
 import { useState } from 'react'
 import { FiUploadCloud } from 'react-icons/fi'
 
-export default function AdminAssetInput({ kind, onUpload }: {
+export default function AdminAssetInput({ kind, onUpload, onStart }: {
   kind: 'ebook' | 'video'
   onUpload: (keys: string[]) => void
+  /** Called once a valid file is chosen, before any pages are uploaded. */
+  onStart?: () => void
 }) {
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
@@ -14,12 +16,14 @@ export default function AdminAssetInput({ kind, onUpload }: {
       <span className='flex h-12 w-12 items-center justify-center rounded-lg bg-[#E61C24]/10 text-[#E61C24]'>
         <FiUploadCloud className='h-6 w-6' aria-hidden='true' />
       </span>
-      <span className='font-semibold text-slate-800'>{busy ? 'Uploadingâ€¦' : kind === 'ebook' ? 'Choose a PDF or page images' : 'Choose an intro video'}</span>
+      <span className='font-semibold text-slate-800'>{busy ? 'Uploading…' : kind === 'ebook' ? 'Choose the eBook PDF' : 'Choose an intro video'}</span>
       <span className='text-slate-500'>
-        {kind === 'ebook' ? 'PNG, JPEG or WebP Â· Up to 8 MB per page. Select pages in reading order.' : 'MP4 or WebM Â· Up to 25 MB'}
+        {kind === 'ebook'
+          ? 'PDF only · Up to 25 MB and 500 pages. Each page is stored as a protected image; the PDF itself is never shared with students.'
+          : 'MP4 or WebM · Up to 25 MB'}
       </span>
-      <input className='sr-only' type='file' disabled={busy} multiple={kind === 'ebook'}
-        accept={kind === 'ebook' ? 'application/pdf,image/png,image/jpeg,image/webp' : 'video/mp4,video/webm'}
+      <input className='sr-only' type='file' disabled={busy} multiple={false}
+        accept={kind === 'ebook' ? 'application/pdf,.pdf' : 'video/mp4,video/webm'}
         onChange={async event => {
           const files = Array.from(event.target.files ?? [])
           event.target.value = ''
@@ -36,8 +40,13 @@ export default function AdminAssetInput({ kind, onUpload }: {
               onUpload([data.url])
             }
             for (const [index, file] of files.entries()) {
-              if (kind === 'ebook' && (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf'))) {
+              const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+              if (kind === 'ebook' && !isPdf) {
+                throw new Error('Please choose a PDF file. Separate page images are no longer supported.')
+              }
+              if (kind === 'ebook') {
                 if (file.size > 25 * 1024 * 1024) throw new Error('Choose a PDF up to 25 MB.')
+                onStart?.()
                 const pdfjs = await import('pdfjs-dist')
                 pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()
                 const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) })

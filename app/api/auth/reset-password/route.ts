@@ -3,6 +3,7 @@ import { connectToDatabase } from '@/lib/db/mongodb'
 import { Student } from '@/lib/db/models/Student'
 import { User } from '@/lib/db/models/User'
 import { hashPassword, signToken } from '@/lib/auth/auth'
+import { isSuspendedStatus, SUSPENDED_MESSAGE } from '@/lib/auth/accountStatus'
 
 export async function POST(request: Request) {
   try {
@@ -55,6 +56,13 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { success: false, error: 'Failed to reset password. The token may be invalid or expired.' },
         { status: 400 }
+      )
+    }
+
+    if (isSuspendedStatus(account.status)) {
+      return NextResponse.json(
+        { success: false, error: SUSPENDED_MESSAGE, code: 'ACCOUNT_SUSPENDED' },
+        { status: 403 }
       )
     }
 

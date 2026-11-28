@@ -13,7 +13,12 @@ export const metadata = {
 
 export const dynamic = 'force-dynamic'
 
-export default async function AdminLoginPage() {
+export default async function AdminLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+}) {
+  const suspended = (await searchParams).suspended === '1'
   await connectToDatabase()
 
   // 1. Check if any admin account exists. If not, redirect to setup wizard
@@ -46,7 +51,7 @@ export default async function AdminLoginPage() {
         </div>
 
         {/* Client component containing form handling */}
-        <LoginFormClient />
+        <LoginFormClient suspended={suspended} />
       </div>
     </div>
   )

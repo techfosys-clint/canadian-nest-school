@@ -22,6 +22,7 @@ export async function getStaffUser(): Promise<StaffUser | null> {
   if (!decoded?.id) return null
   const user = (await User.findById(decoded.id).lean()) as StaffUser | null
   if (!user || !['admin', 'staff', 'instructor'].includes(user.role)) return null
+  if ((user as any).status === 'suspended') return null
   return user
 }
 

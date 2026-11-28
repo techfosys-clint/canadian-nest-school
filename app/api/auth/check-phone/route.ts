@@ -4,6 +4,7 @@ import { connectToDatabase } from '@/lib/db/mongodb'
 import { normalizePhone } from '@/lib/phone'
 import { rateLimit } from '@/lib/rateLimit'
 import { NextResponse } from 'next/server'
+import { getClientIp } from '@/lib/clientIp'
 
 /**
  * Returns only whether an account exists for a phone number.
@@ -11,10 +12,7 @@ import { NextResponse } from 'next/server'
  */
 export async function POST(request: Request) {
   try {
-    const clientIP =
-      request.headers.get('x-forwarded-for') ||
-      request.headers.get('x-real-ip') ||
-      'unknown'
+    const clientIP = getClientIp(request.headers)
     const { allowed, resetIn } = rateLimit(`check_phone_${clientIP}`, 20, 60)
 
     if (!allowed) {

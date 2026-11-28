@@ -5,6 +5,7 @@ import { OtpVerification } from '@/lib/db/models/OtpVerification'
 import { hashOtp } from '@/lib/sms'
 import { normalizePhone } from '@/lib/phone'
 import { hashPassword, signToken } from '@/lib/auth/auth'
+import { isSuspendedStatus, SUSPENDED_MESSAGE } from '@/lib/auth/accountStatus'
 import crypto from 'crypto'
 
 export async function POST(request: Request) {
@@ -65,6 +66,13 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { success: false, error: 'Account not found.' },
         { status: 404 }
+      )
+    }
+
+    if (isSuspendedStatus(student.status)) {
+      return NextResponse.json(
+        { success: false, error: SUSPENDED_MESSAGE, code: 'ACCOUNT_SUSPENDED' },
+        { status: 403 }
       )
     }
 

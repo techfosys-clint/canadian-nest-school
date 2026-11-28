@@ -3,6 +3,7 @@ import { connectToDatabase } from '@/lib/db/mongodb'
 import { User } from '@/lib/db/models/User'
 import { Student } from '@/lib/db/models/Student'
 import { getAuthorizedUser } from '@/lib/auth/auth'
+import { clearAccountStatus } from '@/lib/auth/accountStatus'
 
 export async function GET() {
   try {
@@ -58,6 +59,12 @@ export async function PATCH(req: NextRequest) {
     if (!id || !type || !status) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
+    if (!['active', 'suspended'].includes(status)) {
+      return NextResponse.json({ error: 'Invalid status' }, { status: 400 })
+    }
+    if (type === 'user' && status === 'suspended' && String(adminUser._id) === String(id)) {
+      return NextResponse.json({ error: 'You cannot suspend your own account.' }, { status: 403 })
+    }
 
     await connectToDatabase()
 
@@ -78,6 +85,9 @@ export async function PATCH(req: NextRequest) {
     if (!updated) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 })
     }
+
+    // Takes effect on the next request instead of after the status cache expires.
+    clearAccountStatus(String(id))
 
     return NextResponse.json({ success: true, user: updated })
   } catch (err: any) {
@@ -116,6 +126,8 @@ export async function DELETE(req: NextRequest) {
     } else {
       return NextResponse.json({ error: 'Invalid user type' }, { status: 400 })
     }
+
+    clearAccountStatus(String(id))
 
     return NextResponse.json({ success: true })
   } catch (err: any) {

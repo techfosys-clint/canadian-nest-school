@@ -41,7 +41,7 @@ function withLocaleRequest(request: NextRequest, locale: 'bn' | 'en') {
  *
  * Auth pages keep no-store headers so back-button cache cannot leak sessions.
  */
-export function middleware(request: NextRequest) {
+export function localeRouting(request: NextRequest) {
   const { pathname } = request.nextUrl
 
   // `/en/...` on excluded routes → redirect to unprefixed path
@@ -69,14 +69,4 @@ export function middleware(request: NextRequest) {
   response.headers.set('x-locale', 'bn')
   if (needsNoStore(pathname)) applyNoStore(response)
   return response
-}
-
-export const config = {
-  matcher: [
-    /*
-     * Match all pathnames except static assets and Next internals.
-     * Locale rewrite + auth no-store both run here.
-     */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)',
-  ],
 }

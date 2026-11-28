@@ -128,6 +128,15 @@ export default function LoginForm() {
               </p>
             </div>
           ) : (
+            <>
+            {searchParams.get('suspended') === '1' && (
+              <div
+                role='alert'
+                className='mb-5 p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-base'
+              >
+                Your account has been suspended. Please contact support.
+              </div>
+            )}
             <MobileAuthFlow
               variant='bare'
               onSuccess={handleSuccess}
@@ -135,6 +144,7 @@ export default function LoginForm() {
               subheading='We will sign you in if you already have an account, or help you create one.'
               signUpMethod='login_page'
             />
+            </>
           )}
         </motion.div>
       </div>

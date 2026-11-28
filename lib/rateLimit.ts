@@ -41,6 +41,38 @@ export function rateLimit(
   }
 }
 
+/**
+ * Failure-only counters (e.g. wrong passwords): check with
+ * `isRateLimited` before the attempt, `recordFailure` after a failure and
+ * `clearFailures` after a success, so correct logins never use up the limit.
+ */
+export function isRateLimited(
+  identifier: string,
+  maxFailures: number,
+): { limited: boolean; resetIn: number } {
+  const entry = store[identifier]
+  const now = Date.now()
+  if (!entry || now > entry.resetTime) return { limited: false, resetIn: 0 }
+  return {
+    limited: entry.count >= maxFailures,
+    resetIn: Math.ceil((entry.resetTime - now) / 1000),
+  }
+}
+
+export function recordFailure(identifier: string, windowSeconds: number) {
+  const now = Date.now()
+  const entry = store[identifier]
+  if (!entry || now > entry.resetTime) {
+    store[identifier] = { count: 1, resetTime: now + windowSeconds * 1000 }
+  } else {
+    entry.count++
+  }
+}
+
+export function clearFailures(identifier: string) {
+  delete store[identifier]
+}
+
 // Clean up expired entries every 30 seconds
 setInterval(() => {
   const now = Date.now()

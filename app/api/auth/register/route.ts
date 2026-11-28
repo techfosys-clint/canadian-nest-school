@@ -10,14 +10,15 @@ import { rateLimit } from '@/lib/rateLimit'
 import { normalizePhone } from '@/lib/phone'
 import { cookies } from 'next/headers'
 import { parseProfileImage } from '@/lib/profileImage'
+import { getClientIp } from '@/lib/clientIp'
 
 export async function POST(request: Request) {
   try {
-    // Rate limiting — max 3 registration attempts per IP per hour
-    const clientIP = request.headers.get('x-forwarded-for') ||
-                     request.headers.get('x-real-ip') ||
-                     'unknown'
-    const { allowed, resetIn } = rateLimit(`reg_${clientIP}`, 3, 3600)
+    // Rate limiting — 20 sign-ups per network address per hour. Generous on
+    // purpose: many students share one mobile-network address, and every
+    // student sign-up already needs an SMS code (3 codes / phone / 10 min).
+    const clientIP = getClientIp(request.headers)
+    const { allowed, resetIn } = rateLimit(`reg_${clientIP}`, 20, 3600)
 
     if (!allowed) {
       return NextResponse.json(

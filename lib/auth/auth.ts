@@ -53,6 +53,8 @@ export async function getAuthorizedUser(
 
   const user = await User.findById(decoded.id).lean()
   if (!user || !allowedRoles.includes(user.role)) return null
+  // Suspended staff lose access everywhere (see also proxy.ts).
+  if ((user as any).status === 'suspended') return null
 
   // Permission-array gating only applies to the 'staff' role — admins always
   // have full access, and instructors are scoped by ownership checks instead

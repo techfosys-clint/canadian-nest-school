@@ -5,12 +5,14 @@ import React, { useState } from 'react';
 import { FiEye, FiEyeOff, FiLock, FiLogIn, FiMail } from 'react-icons/fi';
 import Swal from 'sweetalert2';
 
-export default function LoginFormClient() {
+export default function LoginFormClient({ suspended = false }: { suspended?: boolean }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    suspended ? 'Your account has been suspended. Please contact support.' : null,
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { ContactMessage } from '@/lib/db/models/ContactMessage'
 import { sendContactMessageEmail } from '@/lib/email'
+import { getClientIp } from '@/lib/clientIp'
 
 const LIMITS = { name: 120, email: 200, subject: 200, message: 5000 }
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -54,10 +55,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid email address.' }, { status: 400 })
   }
 
-  const ip =
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    request.headers.get('x-real-ip') ||
-    'unknown'
+  const ip = getClientIp(request.headers)
   if (isThrottled(ip)) {
     return NextResponse.json(
       { error: 'Too many messages. Please try again later.' },

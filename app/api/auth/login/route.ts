@@ -1,27 +1,34 @@
 import { comparePasswords, signToken } from '@/lib/auth/auth';
+import { isSuspendedStatus, SUSPENDED_MESSAGE } from '@/lib/auth/accountStatus';
 import { Student } from '@/lib/db/models/Student';
 import { User } from '@/lib/db/models/User';
 import { connectToDatabase } from '@/lib/db/mongodb';
 import { normalizePhone } from '@/lib/phone';
-import { rateLimit } from '@/lib/rateLimit';
+import { clearFailures, isRateLimited, recordFailure } from '@/lib/rateLimit';
+import { getClientIp } from '@/lib/clientIp';
 import { NextResponse } from 'next/server';
+
+const LOGIN_IP_MAX_FAILURES = 30;
+const LOGIN_IP_WINDOW_SECONDS = 60;
+const LOGIN_ACCOUNT_MAX_FAILURES = 10;
+const LOGIN_ACCOUNT_WINDOW_SECONDS = 15 * 60;
 
 export async function POST(request: Request) {
   try {
     // ═══════════════════════════════════════════════════════
-    // Rate limiting — max 5 login attempts per IP per minute
+    // Rate limiting (wrong passwords only; correct logins never count):
+    // - per network address: 30 a minute. Generous, because many students
+    //   on the same mobile network share one address.
+    // - per account: 10 per 15 minutes, which stops password guessing even
+    //   when the attacker keeps changing address.
     // ═══════════════════════════════════════════════════════
-    const clientIP =
-      request.headers.get('x-forwarded-for') ||
-      request.headers.get('x-real-ip') ||
-      'unknown';
-    const { allowed, resetIn } = rateLimit(clientIP, 5, 60);
-
-    if (!allowed) {
+    const ipKey = `login_ip_${getClientIp(request.headers)}`;
+    const ipLimit = isRateLimited(ipKey, LOGIN_IP_MAX_FAILURES);
+    if (ipLimit.limited) {
       return NextResponse.json(
         {
           success: false,
-          error: `Too many login attempts. Please try again in ${resetIn} seconds.`,
+          error: `Too many login attempts. Please try again in ${ipLimit.resetIn} seconds.`,
           code: 'RATE_LIMIT_EXCEEDED',
         },
         { status: 429 },
@@ -67,6 +74,21 @@ export async function POST(request: Request) {
       ],
     };
 
+    // Per-account limit, keyed on the normalized email/phone being tried.
+    const accountKey = `login_acct_${phoneIdentifier || identifier}`;
+    const accountLimit = isRateLimited(accountKey, LOGIN_ACCOUNT_MAX_FAILURES);
+    if (accountLimit.limited) {
+      const minutes = Math.max(1, Math.ceil(accountLimit.resetIn / 60));
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Too many wrong passwords for this account. Please try again in ${minutes} minute${minutes === 1 ? '' : 's'}, or reset your password.`,
+          code: 'RATE_LIMIT_EXCEEDED',
+        },
+        { status: 429 },
+      );
+    }
+
     await connectToDatabase();
 
     let verifiedDoc: any = null;
@@ -106,12 +128,26 @@ export async function POST(request: Request) {
     }
 
     if (!verifiedDoc) {
+      recordFailure(ipKey, LOGIN_IP_WINDOW_SECONDS);
+      recordFailure(accountKey, LOGIN_ACCOUNT_WINDOW_SECONDS);
       return NextResponse.json(
         {
           success: false,
           error: 'Authentication failed. Invalid email or password.',
         },
         { status: 401 },
+      );
+    }
+
+    // Correct password: forget earlier wrong attempts for this account.
+    clearFailures(accountKey);
+
+    // Suspended accounts can't sign in (checked only after the password
+    // matched, so this doesn't reveal which accounts exist).
+    if (isSuspendedStatus(verifiedDoc.status)) {
+      return NextResponse.json(
+        { success: false, error: SUSPENDED_MESSAGE, code: 'ACCOUNT_SUSPENDED' },
+        { status: 403 },
       );
     }
 

@@ -14,7 +14,7 @@ vi.mock('next/server', () => ({
   },
 }))
 
-import { middleware } from './middleware'
+import { localeRouting as middleware } from './localeRouting'
 
 function makeRequest(pathname: string) {
   const url = new URL(`https://example.com${pathname}`)

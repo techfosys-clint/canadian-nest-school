@@ -53,6 +53,10 @@ export default async function AdminOrdersPage() {
     shippingAddress: o.shippingAddress,
     deliveryMessage: o.deliveryMessage,
     merchantTransactionId: o.merchantTransactionId || '',
+    stockShortfall: (o.stockShortfall || []).map((s: any) => ({
+      title: s.title,
+      missing: s.missing,
+    })),
     createdAt: o.createdAt ? o.createdAt.toISOString() : '',
   }))
 

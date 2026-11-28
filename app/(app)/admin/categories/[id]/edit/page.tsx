@@ -6,6 +6,7 @@ import { Category } from '@/lib/db/models/Category'
 import { User } from '@/lib/db/models/User'
 import { verifyToken } from '@/lib/auth/auth'
 import CategoryFormClient from '../../CategoryFormClient'
+import { safeId } from '@/lib/db/safeId'
 
 export const metadata = {
   title: 'Edit Category - Canadian Nest School Admin',
@@ -41,7 +42,7 @@ export default async function EditCategoryPage({ params }: Props) {
   }
 
   // Fetch category
-  const catDoc = await Category.findById(id).lean()
+  const catDoc = await Category.findById(safeId(id)).lean()
   if (!catDoc) notFound()
 
   const serializedCategory = {

@@ -6,6 +6,7 @@ import { Product } from '@/lib/db/models/Product'
 import { User } from '@/lib/db/models/User'
 import { verifyToken } from '@/lib/auth/auth'
 import ProductFormClient from '../../ProductFormClient'
+import { safeId } from '@/lib/db/safeId'
 
 type Props = {
   params: Promise<{ id: string }>
@@ -14,7 +15,7 @@ type Props = {
 export async function generateMetadata({ params }: Props) {
   const { id } = await params
   await connectToDatabase()
-  const product = await Product.findById(id).select('title').lean()
+  const product = await Product.findById(safeId(id)).select('title').lean()
   if (!product) return { title: 'Edit Product - Canadian Nest School' }
   return {
     title: `Edit Product: ${(product as any).title} - Canadian Nest School Admin`,
@@ -37,7 +38,7 @@ export default async function EditProductPage({ params }: Props) {
   const sessionUser = await User.findById(decoded.id).lean()
   if (!sessionUser || !['admin', 'staff'].includes(sessionUser.role)) redirect('/login')
 
-  const productDoc = await Product.findById(id).select('+ebookPages').lean() as any
+  const productDoc = await Product.findById(safeId(id)).select('+ebookPages').lean() as any
   if (!productDoc) notFound()
 
   const serializedProduct = {

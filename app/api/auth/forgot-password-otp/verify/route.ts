@@ -7,6 +7,7 @@ import { normalizePhone } from '@/lib/phone'
 import { hashPassword, signToken } from '@/lib/auth/auth'
 import { isSuspendedStatus, SUSPENDED_MESSAGE } from '@/lib/auth/accountStatus'
 import crypto from 'crypto'
+import { endAllSessions } from '@/lib/auth/accountStatus'
 
 export async function POST(request: Request) {
   try {
@@ -81,10 +82,14 @@ export async function POST(request: Request) {
     await student.save()
     await OtpVerification.deleteOne({ phone })
 
+    // A password reset logs out every other device.
+    const sessionVersion = await endAllSessions('student', student._id.toString())
+
     const jwtToken = signToken({
       id: student._id.toString(),
       email: student.email,
       role: 'student',
+      sv: sessionVersion,
     })
 
     let profilePicUrl = null

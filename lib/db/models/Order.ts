@@ -20,6 +20,8 @@ export interface IOrder extends Document {
   deliveryAddress?: import('@/lib/shippingAddress').DeliveryAddress
   deliveryMessage?: string
   shippingAddress: string
+  /** Items that were already sold out when this order's payment completed. */
+  stockShortfall?: Array<{ product: mongoose.Types.ObjectId | string; title: string; missing: number }>
   createdAt: Date
   updatedAt: Date
 }
@@ -51,10 +53,19 @@ const OrderSchema = new Schema<IOrder>(
     },
     deliveryMessage: { type: String, trim: true, maxlength: 500 },
     shippingAddress: { type: String, required: true },
+    stockShortfall: {
+      type: [{
+        _id: false,
+        product: { type: Schema.Types.ObjectId, ref: 'Product' },
+        title: String,
+        missing: { type: Number, min: 1 },
+      }],
+      default: undefined,
+    },
   },
   { collection: 'orders', timestamps: true }
 )
 
-if (mongoose.models.Order && !mongoose.models.Order.schema.path('deliveryMessage')) delete mongoose.models.Order
+if (mongoose.models.Order && !mongoose.models.Order.schema.path('stockShortfall')) delete mongoose.models.Order
 
 export const Order = mongoose.models.Order || mongoose.model<IOrder>('Order', OrderSchema)

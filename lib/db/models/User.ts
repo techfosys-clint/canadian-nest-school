@@ -22,6 +22,8 @@ export interface IUser extends Document {
   permissions?: string[]
   isSuperAdmin?: boolean
   status: 'active' | 'suspended'
+  /** Bumped on password change/reset; older login tokens stop working. */
+  sessionVersion?: number
 }
 
 const UserSchema = new Schema<IUser>(
@@ -44,6 +46,7 @@ const UserSchema = new Schema<IUser>(
     // the root account from being removed by a compromised or rogue admin.
     isSuperAdmin: { type: Boolean, default: false },
     status: { type: String, enum: ['active', 'suspended'], default: 'active', required: true },
+    sessionVersion: { type: Number, default: 0 },
   },
   { collection: 'users', timestamps: true }
 )
@@ -52,7 +55,8 @@ if (
   mongoose.models.User &&
   (!mongoose.models.User.schema.paths.bio ||
     !mongoose.models.User.schema.paths.bioBn ||
-    !mongoose.models.User.schema.paths.showOnInstructorsPage)
+    !mongoose.models.User.schema.paths.showOnInstructorsPage ||
+    !mongoose.models.User.schema.paths.sessionVersion)
 ) {
   delete mongoose.models.User
 }

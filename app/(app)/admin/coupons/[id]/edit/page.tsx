@@ -7,6 +7,7 @@ import { Course } from '@/lib/db/models/Course'
 import { User } from '@/lib/db/models/User'
 import { verifyToken } from '@/lib/auth/auth'
 import CouponFormClient from '../../CouponFormClient'
+import { safeId } from '@/lib/db/safeId'
 
 type Props = {
   params: Promise<{ id: string }>
@@ -15,7 +16,7 @@ type Props = {
 export async function generateMetadata({ params }: Props) {
   const { id } = await params
   await connectToDatabase()
-  const coupon = await Coupon.findById(id).select('code').lean()
+  const coupon = await Coupon.findById(safeId(id)).select('code').lean()
   if (!coupon) return { title: 'Edit Coupon - Canadian Nest School' }
   return {
     title: `Edit Coupon: ${coupon.code} - Canadian Nest School Admin`,
@@ -39,7 +40,7 @@ export default async function EditCouponPage({ params }: Props) {
   if (!sessionUser || !['admin', 'staff'].includes(sessionUser.role)) redirect('/login')
 
   // Fetch coupon
-  const couponDoc = await Coupon.findById(id).lean() as any
+  const couponDoc = await Coupon.findById(safeId(id)).lean() as any
   if (!couponDoc) notFound()
 
   // Format coupon data for the client component

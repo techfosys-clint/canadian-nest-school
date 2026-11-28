@@ -8,6 +8,7 @@ import '@/lib/db/models/User'
 import CheckoutFormClient from './CheckoutFormClient'
 import { Batch } from '@/lib/db/models/Batch'
 import { availablePaymentPlans, isRecurringCourse } from '@/lib/subscriptions/billing'
+import { safeId } from '@/lib/db/safeId'
 
 type Props = {
   params: Promise<{ courseId: string }>
@@ -21,7 +22,7 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
   const selection = await searchParams
   await connectToDatabase()
 
-  const course = await Course.findById(courseId)
+  const course = await Course.findById(safeId(courseId))
     .populate('category')
     .populate('instructor')
     .populate('thumbnail')

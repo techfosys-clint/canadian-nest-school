@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { Blog } from '@/lib/db/models/Blog'
 import BlogDetailsClient from './BlogDetailsClient'
+import { safeId } from '@/lib/db/safeId'
 
 type Props = {
   params: Promise<{ id: string }>
@@ -15,7 +16,7 @@ export async function generateMetadata({ params }: Props) {
   await connectToDatabase()
   
   try {
-    const blog = await Blog.findById(id).lean()
+    const blog = await Blog.findById(safeId(id)).lean()
     if (!blog) return { title: 'Article Not Found - Canadian Nest School' }
     
     return {
@@ -38,7 +39,7 @@ export default async function BlogDetailsPage({ params }: Props) {
 
   let blogDoc: any = null
   try {
-    blogDoc = await Blog.findById(id)
+    blogDoc = await Blog.findById(safeId(id))
       .populate({
         path: 'author',
         select: 'name profilePic role',

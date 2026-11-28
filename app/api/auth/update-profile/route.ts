@@ -3,13 +3,15 @@ import { connectToDatabase } from '@/lib/db/mongodb'
 import { Student } from '@/lib/db/models/Student'
 import { User } from '@/lib/db/models/User'
 import { Media } from '@/lib/db/models/Media'
-import { verifyToken, comparePasswords, hashPassword } from '@/lib/auth/auth'
+import { verifyToken, comparePasswords, hashPassword, signToken } from '@/lib/auth/auth'
 import { cookies } from 'next/headers'
 import crypto from 'crypto'
 import { OtpVerification } from '@/lib/db/models/OtpVerification'
 import { hashOtp } from '@/lib/sms'
 import { isValidBdPhone, normalizePhone } from '@/lib/phone'
 import { parseProfileImage } from '@/lib/profileImage'
+import { endAllSessions } from '@/lib/auth/accountStatus'
+import { setSessionCookie } from '@/lib/auth/sessionCookie'
 
 /** Checks the SMS code sent to `phone` for a phone-number change. */
 async function checkPhoneOtp(
@@ -209,6 +211,7 @@ export async function POST(request: Request) {
     }
 
     // 6. Handle password updates
+    let passwordChanged = false
     if (currentPassword && newPassword) {
       if (newPassword.length < 6) {
         return NextResponse.json(
@@ -226,9 +229,19 @@ export async function POST(request: Request) {
       }
 
       authUser.password = await hashPassword(newPassword)
+      passwordChanged = true
     }
 
     await authUser.save()
+
+    // A new password logs out every other device; this device gets a fresh
+    // login token so it stays signed in.
+    let freshToken: string | null = null
+    if (passwordChanged) {
+      const kind = role === 'student' ? 'student' : 'user'
+      const sv = await endAllSessions(kind, authUser._id.toString())
+      freshToken = signToken({ id: authUser._id.toString(), email: authUser.email, role, sv })
+    }
 
     // The code has done its job; don't let it be reused.
     if (usedOtpPhone) {
@@ -251,11 +264,15 @@ export async function POST(request: Request) {
       role: role,
     }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       message: 'Profile updated successfully.',
       user: safeUser,
     })
+    if (freshToken) {
+      setSessionCookie(response, role === 'student' ? 'student' : 'user', freshToken)
+    }
+    return response
 
   } catch (error: any) {
     console.error('Profile Update Error:', error)

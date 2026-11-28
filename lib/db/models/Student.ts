@@ -9,6 +9,8 @@ export interface IStudent extends Document {
   studentId?: string
   profilePic?: mongoose.Types.ObjectId | string
   status: 'active' | 'suspended'
+  /** Bumped on password change/reset; older login tokens stop working. */
+  sessionVersion?: number
   resetPasswordToken?: string
   resetPasswordExpiration?: Date
   createdAt?: Date
@@ -30,6 +32,7 @@ const StudentSchema = new Schema<IStudent>(
     },
     profilePic: { type: Schema.Types.ObjectId, ref: 'Media' },
     status: { type: String, enum: ['active', 'suspended'], default: 'active', required: true },
+    sessionVersion: { type: Number, default: 0 },
     resetPasswordToken: { type: String },
     resetPasswordExpiration: { type: Date },
   },
@@ -39,7 +42,8 @@ const StudentSchema = new Schema<IStudent>(
 // Clear cached model in dev if studentId path is missing
 if (
   mongoose.models.Student &&
-  !mongoose.models.Student.schema.paths.studentId
+  (!mongoose.models.Student.schema.paths.studentId ||
+    !mongoose.models.Student.schema.paths.sessionVersion)
 ) {
   delete mongoose.models.Student
 }

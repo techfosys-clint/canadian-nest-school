@@ -23,6 +23,7 @@ interface OrderRow {
   shippingAddress: string
   deliveryMessage?: string
   merchantTransactionId?: string
+  stockShortfall?: Array<{ title: string; missing: number }>
   createdAt: string
 }
 
@@ -337,6 +338,16 @@ export default function OrdersPageClient({ initialOrders }: { initialOrders: Ord
                             )}
                           </div>
                         </div>
+
+                        {order.stockShortfall && order.stockShortfall.length > 0 && (
+                          <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-base font-semibold text-rose-700">
+                            Out of stock when paid:{' '}
+                            {order.stockShortfall
+                              .map((s) => `${s.title} (${s.missing} short)`)
+                              .join(', ')}
+                            . Restock before shipping, or refund the customer.
+                          </div>
+                        )}
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div className="bg-slate-50 rounded-lg p-4 space-y-2">

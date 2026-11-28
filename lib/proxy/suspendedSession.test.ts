@@ -7,7 +7,7 @@ vi.mock('@/lib/auth/accountStatus', () => ({
 }))
 
 import { NextRequest, NextResponse } from 'next/server'
-import { suspendedSessionResponse } from './suspendedSession'
+import { endedSessionResponse, suspendedSessionResponse, withoutCookies } from './suspendedSession'
 
 const req = (path: string) => new NextRequest(new URL(`https://example.com${path}`))
 const next = () => NextResponse.next()
@@ -65,5 +65,44 @@ describe('suspendedSessionResponse', () => {
   it('does not redirect the admin login page to itself', () => {
     const res = suspendedSessionResponse(req('/admin/login'), '/admin/login', ['payload-token'], next)!
     expect(res.headers.get('location')).toBeNull()
+  })
+})
+
+describe('endedSessionResponse (logged out / password changed)', () => {
+  const withCookie = (path: string) =>
+    new NextRequest(new URL(`https://example.com${path}`), {
+      headers: { cookie: 'student-token=old; other=keep' },
+    })
+
+  it('does nothing when no session has ended', () => {
+    expect(endedSessionResponse(withCookie('/dashboard'), '/dashboard', [], () => next())).toBeNull()
+  })
+
+  it('sends private pages to the login page', () => {
+    const res = endedSessionResponse(withCookie('/dashboard'), '/dashboard', ['student-token'], () => next())!
+    const location = new URL(res.headers.get('location')!)
+    expect(location.pathname).toBe('/login')
+    expect(location.search).toBe('')
+  })
+
+  it('lets API calls continue without the old cookie, so they see "logged out"', () => {
+    let seen: NextRequest | null = null
+    const res = endedSessionResponse(withCookie('/api/progress'), '/api/progress', ['student-token'], (r) => {
+      seen = r
+      return next()
+    })!
+    expect(seen!.cookies.get('student-token')).toBeUndefined()
+    expect(seen!.cookies.get('other')?.value).toBe('keep')
+    expect(clearedCookie(res, 'student-token')).toBe(true)
+  })
+})
+
+describe('withoutCookies', () => {
+  it('removes only the named cookies', () => {
+    const r = new NextRequest(new URL('https://example.com/'), {
+      headers: { cookie: 'student-token=a; payload-token=b; theme=dark' },
+    })
+    const stripped = withoutCookies(r, ['student-token', 'payload-token'])
+    expect(stripped.cookies.getAll().map((c) => c.name)).toEqual(['theme'])
   })
 })

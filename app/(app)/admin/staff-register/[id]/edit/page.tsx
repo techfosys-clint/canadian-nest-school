@@ -5,6 +5,7 @@ import { connectToDatabase } from '@/lib/db/mongodb'
 import { User } from '@/lib/db/models/User'
 import { verifyToken } from '@/lib/auth/auth'
 import StaffEditFormClient from './StaffEditFormClient'
+import { safeId } from '@/lib/db/safeId'
 
 type Props = {
   params: Promise<{ id: string }>
@@ -13,7 +14,7 @@ type Props = {
 export async function generateMetadata({ params }: Props) {
   const { id } = await params
   await connectToDatabase()
-  const member = await User.findById(id).select('name').lean()
+  const member = await User.findById(safeId(id)).select('name').lean()
   if (!member) return { title: 'Edit Faculty - Canadian Nest School' }
   return {
     title: `Edit: ${member.name} - Canadian Nest School Admin`,
@@ -34,7 +35,7 @@ export default async function EditStaffPage({ params }: Props) {
   if (!decoded?.id || decoded.role !== 'admin') redirect('/admin')
 
   // Fetch the faculty member
-  const staffDoc = await User.findById(id)
+  const staffDoc = await User.findById(safeId(id))
     .populate('profilePic')
     .lean() as any
 

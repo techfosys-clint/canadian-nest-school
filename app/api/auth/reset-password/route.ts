@@ -4,6 +4,7 @@ import { Student } from '@/lib/db/models/Student'
 import { User } from '@/lib/db/models/User'
 import { hashPassword, signToken } from '@/lib/auth/auth'
 import { isSuspendedStatus, SUSPENDED_MESSAGE } from '@/lib/auth/accountStatus'
+import { endAllSessions } from '@/lib/auth/accountStatus'
 
 export async function POST(request: Request) {
   try {
@@ -72,11 +73,18 @@ export async function POST(request: Request) {
     account.resetPasswordExpiration = undefined
     await account.save()
 
+    // A password reset logs out every other device.
+    const sessionVersion = await endAllSessions(
+      targetCollection === 'students' ? 'student' : 'user',
+      account._id.toString(),
+    )
+
     // 4. Generate token
     const jwtToken = signToken({
       id: account._id.toString(),
       email: account.email,
       role: role,
+      sv: sessionVersion,
     })
 
     // 5. Resolve profile picture URL

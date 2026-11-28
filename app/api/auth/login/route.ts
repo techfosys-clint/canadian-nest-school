@@ -156,6 +156,7 @@ export async function POST(request: Request) {
       id: verifiedDoc._id.toString(),
       email: verifiedDoc.email,
       role: role,
+      sv: Number(verifiedDoc.sessionVersion || 0),
     });
 
     let studentId: string | undefined;

@@ -8,6 +8,7 @@ import { Course } from '@/lib/db/models/Course'
 import { User } from '@/lib/db/models/User'
 import { verifyToken } from '@/lib/auth/auth'
 import LessonFormClient from '../../LessonFormClient'
+import { safeId } from '@/lib/db/safeId'
 
 export const metadata = {
   title: 'Edit Lesson - Canadian Nest School Admin',
@@ -46,7 +47,7 @@ export default async function EditLessonPage({ params, searchParams }: Props) {
   }
 
   // Fetch lesson
-  const lessonDoc = await Lesson.findById(id).lean() as any
+  const lessonDoc = await Lesson.findById(safeId(id)).lean() as any
   if (!lessonDoc) notFound()
   if (sessionUser.role === 'instructor' && !(await Course.exists({ _id: lessonDoc.course, ...taughtByFilter(sessionUser._id.toString()) }))) {
     notFound()

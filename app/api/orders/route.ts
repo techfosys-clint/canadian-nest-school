@@ -116,7 +116,20 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const { shippingName, shippingPhone, shippingAddress } = body;
-    const lines = normalizeOrderLines(body);
+    // Merge repeated lines for the same product so stock and the one-copy
+    // e-book rule can't be dodged by listing an item twice.
+    const rawLines = normalizeOrderLines(body);
+    const lines = rawLines
+      ? Object.values(
+          rawLines.reduce<Record<string, OrderLineInput>>((acc, line) => {
+            const prev = acc[line.productId];
+            acc[line.productId] = prev
+              ? { ...prev, quantity: prev.quantity + line.quantity }
+              : { ...line };
+            return acc;
+          }, {}),
+        )
+      : null;
 
     if (!lines?.length || !shippingName || !shippingPhone) {
       return NextResponse.json(
@@ -152,6 +165,23 @@ export async function POST(request: Request) {
 
       if (product.productType === 'ebook') {
         if (line.quantity !== 1) return NextResponse.json({ success: false, error: 'Choose one copy of each digital eBook.' }, { status: 400 });
+        // Already bought (same rule the e-book reader uses for access).
+        const owned = await Order.exists({
+          student: userId,
+          'items.product': product._id,
+          paymentStatus: 'completed',
+          orderStatus: { $ne: 'cancelled' },
+        });
+        if (owned) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: `You already own "${product.title}". Open it from My Orders in your dashboard.`,
+              code: 'EBOOK_ALREADY_OWNED',
+            },
+            { status: 400 },
+          );
+        }
       } else {
         needsShipping = true;
       }

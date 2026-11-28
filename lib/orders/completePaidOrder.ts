@@ -72,11 +72,34 @@ export async function completePaidOrder(
     order.paymentStatus = 'completed'
     order.paymentReference = claimed.paymentReference
 
+    // Take paid items out of stock without ever going below zero. Stock is
+    // only checked when checkout starts, so two people can pay for the last
+    // copy at once; the later order is flagged for the admin instead.
+    const shortfall: Array<{ product: unknown; title: string; missing: number }> = []
     for (const item of claimed.items) {
-      await Product.updateOne(
-        { _id: item.product, stock: { $ne: null } },
+      const taken = await Product.updateOne(
+        { _id: item.product, stock: { $ne: null, $gte: item.quantity } },
         { $inc: { stock: -item.quantity } },
       )
+      if (taken.modifiedCount > 0) continue
+
+      const product = await Product.findById(item.product).select('stock productType').lean() as any
+      if (!product || product.stock === null || product.stock === undefined) continue
+      const available = Math.max(0, Number(product.stock) || 0)
+      if (available > 0) {
+        await Product.updateOne(
+          { _id: item.product, stock: available },
+          { $set: { stock: 0 } },
+        )
+      }
+      shortfall.push({ product: item.product, title: item.title, missing: item.quantity - available })
+    }
+    if (shortfall.length > 0) {
+      await Order.updateOne({ _id: claimed._id }, { $set: { stockShortfall: shortfall } })
+      console.warn('Paid order exceeded available stock', {
+        orderId: claimed._id?.toString?.(),
+        shortfall,
+      })
     }
 
     let student = await Student.findById(claimed.student).lean()

@@ -6,6 +6,7 @@ import { Blog } from '@/lib/db/models/Blog'
 import { User } from '@/lib/db/models/User'
 import { verifyToken } from '@/lib/auth/auth'
 import BlogFormClient from '../../BlogFormClient'
+import { safeId } from '@/lib/db/safeId'
 
 type Props = {
   params: Promise<{ id: string }>
@@ -14,7 +15,7 @@ type Props = {
 export async function generateMetadata({ params }: Props) {
   const { id } = await params
   await connectToDatabase()
-  const blog = await Blog.findById(id).select('title').lean()
+  const blog = await Blog.findById(safeId(id)).select('title').lean()
   if (!blog) return { title: 'Edit Blog - Canadian Nest School' }
   return {
     title: `Edit: ${blog.title} - Canadian Nest School Admin`,
@@ -38,7 +39,7 @@ export default async function EditBlogPage({ params }: Props) {
   if (!sessionUser || !['admin', 'staff'].includes(sessionUser.role)) redirect('/login')
 
   // Fetch blog post
-  const blogDoc = await Blog.findById(id)
+  const blogDoc = await Blog.findById(safeId(id))
     .populate({ path: 'coverImage', select: 'url' })
     .lean() as any
 

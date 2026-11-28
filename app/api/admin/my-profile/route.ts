@@ -1,4 +1,4 @@
-import { comparePasswords, hashPassword, verifyToken } from '@/lib/auth/auth'
+import { comparePasswords, hashPassword, signToken, verifyToken } from '@/lib/auth/auth'
 import { User } from '@/lib/db/models/User'
 import { Student } from '@/lib/db/models/Student'
 import { isValidBdPhone, normalizePhone } from '@/lib/phone'
@@ -6,6 +6,8 @@ import { connectToDatabase } from '@/lib/db/mongodb'
 import { rateLimit } from '@/lib/rateLimit'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
+import { endAllSessions } from '@/lib/auth/accountStatus'
+import { setSessionCookie } from '@/lib/auth/sessionCookie'
 
 export const dynamic = 'force-dynamic'
 
@@ -149,6 +151,7 @@ export async function PUT(request: Request) {
       user.profilePic = profilePic || undefined
     }
 
+    let passwordChanged = false
     if (password && String(password).trim()) {
       if (String(password).trim().length < 6) {
         return NextResponse.json(
@@ -157,14 +160,25 @@ export async function PUT(request: Request) {
         )
       }
       user.password = await hashPassword(String(password).trim())
+      passwordChanged = true
     }
 
     await user.save()
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       message: 'Profile updated.',
     })
+    // A new password logs out every other device; keep this one signed in.
+    if (passwordChanged) {
+      const sv = await endAllSessions('user', user._id.toString())
+      setSessionCookie(
+        response,
+        'user',
+        signToken({ id: user._id.toString(), email: user.email, role: user.role, sv }),
+      )
+    }
+    return response
   } catch (error: any) {
     console.error('My profile update error:', error)
     return NextResponse.json(

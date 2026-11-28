@@ -7,6 +7,7 @@ import { Category } from '@/lib/db/models/Category'
 import { User } from '@/lib/db/models/User'
 import { verifyToken } from '@/lib/auth/auth'
 import CourseFormClient from '../../CourseFormClient'
+import { safeId } from '@/lib/db/safeId'
 
 type Props = {
   params: Promise<{ id: string }>
@@ -31,7 +32,7 @@ export default async function EditCoursePage({ params }: Props) {
   if (!sessionUser || !['admin', 'instructor'].includes(sessionUser.role)) redirect('/login')
 
   // 2. Fetch the course to edit
-  const course = await Course.findById(id)
+  const course = await Course.findById(safeId(id))
     .populate('categories')
     .populate('instructors')
     .populate('thumbnail')

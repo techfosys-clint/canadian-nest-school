@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { connectToDatabase } from '@/lib/db/mongodb';
 import { Product } from '@/lib/db/models/Product';
 import LegacyCheckoutRedirect from './LegacyCheckoutRedirect';
+import { safeId } from '@/lib/db/safeId'
 
 type Props = {
   params: Promise<{ productId: string }>;
@@ -19,7 +20,7 @@ export default async function LegacyShopCheckoutPage({
   const { quantity } = await searchParams;
   await connectToDatabase();
 
-  const product = (await Product.findById(productId).lean()) as any;
+  const product = (await Product.findById(safeId(productId)).lean()) as any;
   if (!product || product.status !== 'published') notFound();
 
   const serializedProduct = {

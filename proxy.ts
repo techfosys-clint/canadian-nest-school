@@ -1,7 +1,8 @@
 import type { NextRequest } from 'next/server'
 import { localeRouting } from '@/lib/proxy/localeRouting'
 import {
-  findSuspendedSessionCookies,
+  checkSessionCookies,
+  endedSessionResponse,
   suspendedSessionResponse,
 } from '@/lib/proxy/suspendedSession'
 import { stripLocalePrefix } from '@/lib/i18n/path'
@@ -12,19 +13,29 @@ import { stripLocalePrefix } from '@/lib/i18n/path'
  *
  * 1. Accounts suspended by an admin lose their session: API calls get a
  *    403, private pages redirect to the login page, public pages load as a
- *    logged-out visitor. Status is cached ~1 minute per account.
- * 2. Locale routing (Bangla default, /en prefix for English).
+ *    logged-out visitor.
+ * 2. Logged-out tokens and tokens from before a password change stop
+ *    working: the request continues as logged out (private pages go to the
+ *    login page).
+ * 3. Locale routing (Bangla default, /en prefix for English).
+ *
+ * Account status is cached ~1 minute per account.
  */
 export async function proxy(request: NextRequest) {
   const pathname = stripLocalePrefix(request.nextUrl.pathname)
-  const suspendedCookies = await findSuspendedSessionCookies(request)
-  const blocked = suspendedSessionResponse(
+  const sessions = await checkSessionCookies(request)
+
+  const suspended = suspendedSessionResponse(
     request,
     pathname,
-    suspendedCookies,
+    sessions.suspended,
     () => localeRouting(request),
   )
-  if (blocked) return blocked
+  if (suspended) return suspended
+
+  const ended = endedSessionResponse(request, pathname, sessions.ended, localeRouting)
+  if (ended) return ended
+
   return localeRouting(request)
 }
 
@@ -32,7 +43,7 @@ export const config = {
   matcher: [
     /*
      * Match all pathnames except static assets and Next internals.
-     * Locale rewrite + auth no-store + suspension check run here.
+     * Locale rewrite + auth no-store + session checks run here.
      */
     '/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)',
   ],

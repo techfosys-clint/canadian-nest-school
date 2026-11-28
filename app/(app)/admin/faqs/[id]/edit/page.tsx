@@ -6,6 +6,7 @@ import { FAQ } from '@/lib/db/models/FAQ'
 import { User } from '@/lib/db/models/User'
 import { verifyToken } from '@/lib/auth/auth'
 import FAQFormClient from '../../FAQFormClient'
+import { safeId } from '@/lib/db/safeId'
 
 export const metadata = {
   title: 'Edit FAQ - Canadian Nest School Admin',
@@ -41,7 +42,7 @@ export default async function EditFAQPage({ params }: Props) {
   }
 
   // Fetch FAQ document
-  const faqDoc = await FAQ.findById(id).lean()
+  const faqDoc = await FAQ.findById(safeId(id)).lean()
   if (!faqDoc) notFound()
 
   const serializedFAQ = {

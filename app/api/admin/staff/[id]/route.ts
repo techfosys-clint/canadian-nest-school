@@ -144,14 +144,21 @@ export async function PUT(
       staffToEdit.showOnInstructorsPage = true
     }
 
+    let passwordChanged = false
     if (password && password.trim().length >= 6) {
       const { hashPassword } = await import('@/lib/auth/auth')
       staffToEdit.password = await hashPassword(password)
+      passwordChanged = true
     } else if (password && password.trim().length < 6) {
       return NextResponse.json({ error: 'Password must be at least 6 characters long.' }, { status: 400 })
     }
 
     await staffToEdit.save()
+
+    if (passwordChanged) {
+      const { endAllSessions } = await import('@/lib/auth/accountStatus')
+      await endAllSessions('user', staffToEdit._id.toString())
+    }
 
     return NextResponse.json({
       success: true,

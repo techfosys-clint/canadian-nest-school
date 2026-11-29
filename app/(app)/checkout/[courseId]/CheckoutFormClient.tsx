@@ -51,6 +51,14 @@ interface UserSession {
   role: string;
 }
 
+/** Months covered by each payment plan (one-time has none). */
+const PLAN_MONTHS: Record<string, number | undefined> = {
+  one_time: undefined,
+  monthly: 1,
+  two_month: 2,
+  quarterly: 3,
+};
+
 export default function CheckoutFormClient({ course, initialSelection }: { course: CourseData; initialSelection: { plan?: string; batch?: string; lang?: string } }) {
   const router = useRouter();
   const bn = initialSelection.lang !== 'en';
@@ -69,6 +77,11 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
     (course.plans.length === 1 ? course.plans[0] : undefined);
   const price = plan?.price ?? 0;
   const billingType = plan?.type;
+  const recurringPlans = course.plans.filter(option => PLAN_MONTHS[option.type]);
+  const bestValuePlan = recurringPlans.length > 1
+    ? recurringPlans.reduce((best, option) =>
+        option.price / PLAN_MONTHS[option.type]! < best.price / PLAN_MONTHS[best.type]! ? option : best).type
+    : undefined;
   const isFree = course.plans.length === 1 && course.plans[0].price === 0;
 
   // Auth states
@@ -590,22 +603,63 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
                 {!isFree && (!course.requiresBatch || selectedBatch) && (
                   <fieldset className='min-w-0'>
                     <legend className='mb-3 font-bold'>{label('Payment options', 'পেমেন্টের বিকল্প')}</legend>
-                    <div className='grid gap-3 lg:grid-cols-3'>
-                    {course.plans.map(option => (
-                      <label key={option.type} className={`flex cursor-pointer relative flex-col items-start gap-2 rounded-lg border p-4 focus-within:ring-2 focus-within:ring-red-200 ${plan?.type === option.type ? 'border-[#E61C24]/60 bg-red-50' : 'border-zinc-200 bg-white hover:border-red-300'}`}>
-                        <input type='radio' name='payment-plan' className='sr-only' checked={plan?.type === option.type}
-                          onChange={() => { setSelection(current => ({ ...current, plan: option.type })); setTermsAccepted(false); }} />
-                        <span className='min-w-0 w-full pr-6'>
-                          <strong className='block'>{bn ? { one_time: 'এককালীন পেমেন্ট', monthly: 'প্রতি মাসে', two_month: 'প্রতি দুই মাসে', quarterly: 'প্রতি তিন মাসে' }[option.type] : paymentPlanLabels[option.type]}</strong>
-                          {option.regularPrice && (
-                            <span className='block'>{label('Regular price', 'নিয়মিত মূল্য')} <del>{money(option.regularPrice)}</del></span>
+                    <div className={`grid gap-3 ${course.plans.length >= 3 ? 'sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3' : course.plans.length === 2 ? 'sm:grid-cols-2' : ''} ${bestValuePlan ? 'pt-3' : ''}`}>
+                    {course.plans.map(option => {
+                      const selected = plan?.type === option.type;
+                      const months = PLAN_MONTHS[option.type];
+                      const saving = option.regularPrice && option.regularPrice > option.price ? option.regularPrice - option.price : 0;
+                      const period = months === 1
+                        ? label('/ month', '/ মাস')
+                        : months
+                          ? label(`/ ${months} months`, `/ ${months.toLocaleString(language)} মাস`)
+                          : '';
+                      const note = option.type === 'one_time'
+                        ? label('Pay once', 'একবার পরিশোধ')
+                        : months === 1
+                          ? label('Renews every month', 'প্রতি মাসে নবায়ন')
+                          : label(`Paid once every ${months} months`, `প্রতি ${months?.toLocaleString(language)} মাসে একবার পরিশোধ`);
+                      return (
+                        <label key={option.type} className={`relative flex cursor-pointer flex-col gap-2 rounded-lg p-4 transition-colors focus-within:ring-2 focus-within:ring-red-200 ${selected ? 'border-2 border-[#E61C24] bg-red-50' : 'border border-zinc-200 bg-white hover:border-red-300'}`}>
+                          <input type='radio' name='payment-plan' className='sr-only' checked={selected}
+                            onChange={() => { setSelection(current => ({ ...current, plan: option.type })); setTermsAccepted(false); }} />
+                          {bestValuePlan === option.type && (
+                            <span className='absolute -top-3 left-4 rounded-lg bg-[#E61C24] px-3 text-base font-semibold leading-6 text-white'>
+                              {label('Best value', 'সেরা মূল্য')}
+                            </span>
                           )}
-                          {option.regularPrice && <span className='block text-emerald-700'>{label('Save', 'সাশ্রয়')} {money(option.regularPrice - option.price)}</span>}
-                        </span>
-                        <strong className='text-lg text-zinc-900'>{money(option.price)}</strong>
-                        {plan?.type === option.type && <FiCheck aria-hidden='true' className='absolute right-3 top-4 h-5 w-5 text-[#E61C24]' />}
-                      </label>
-                    ))}
+                          <span className='flex items-center justify-between gap-2'>
+                            <span className={`text-base font-bold ${selected ? 'text-[#E61C24]' : 'text-zinc-800'}`}>
+                              {bn ? { one_time: 'এককালীন পেমেন্ট', monthly: 'প্রতি মাসে', two_month: 'প্রতি দুই মাসে', quarterly: 'প্রতি তিন মাসে' }[option.type] : paymentPlanLabels[option.type]}
+                            </span>
+                            {selected
+                              ? <FiCheckCircle aria-hidden='true' className='h-5 w-5 shrink-0 text-[#E61C24]' />
+                              : <span aria-hidden='true' className='h-5 w-5 shrink-0 rounded-full border-2 border-zinc-300' />}
+                          </span>
+                          <span className='flex flex-wrap items-baseline gap-x-2'>
+                            <span className={`text-2xl font-bold ${selected ? 'text-[#E61C24]' : 'text-zinc-900'}`}>{money(option.price)}</span>
+                            {period && <span className='text-base text-zinc-500'>{period}</span>}
+                            {saving > 0 && <del className='text-base text-zinc-400'>{money(option.regularPrice!)}</del>}
+                          </span>
+                          {(months && months > 1) || saving > 0 ? (
+                            <span className='flex flex-wrap items-center gap-2'>
+                              {months && months > 1 && (
+                                <span className='text-base text-zinc-600'>
+                                  {label('Per month', 'মাসে')} {money(Math.round(option.price / months))}
+                                </span>
+                              )}
+                              {saving > 0 && (
+                                <span className='rounded-lg bg-emerald-50 px-2 text-base font-semibold text-emerald-700'>
+                                  {label(`Save ${money(saving)}`, `${money(saving)} সাশ্রয়`)}
+                                </span>
+                              )}
+                            </span>
+                          ) : null}
+                          <span className={`mt-auto border-t pt-2 text-base ${selected ? 'border-[#E61C24]/20 text-[#E61C24]' : 'border-zinc-100 text-zinc-500'}`}>
+                            {note}
+                          </span>
+                        </label>
+                      );
+                    })}
                     </div>
                   </fieldset>
                 )}

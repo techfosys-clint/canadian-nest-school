@@ -2233,6 +2233,8 @@ export default function CourseFormClient({
           )}
 
           {/* ── Batches (Intake Groups) ────────────────────── */}
+          {/* One-time courses don't use batches; only recurring (monthly etc.) courses do. */}
+          {isRecurringBilling ? (
           <div className='bg-white border border-slate-200 rounded-lg p-6 space-y-4'>
             <div className='flex items-center justify-between border-b border-slate-100 pb-3'>
               <div>
@@ -2821,6 +2823,15 @@ export default function CourseFormClient({
               </>
             )}
           </div>
+          ) : (
+            <div className='bg-white border border-slate-200 rounded-lg p-6 space-y-2'>
+              <h2 className='text-xl font-bold text-slate-800 tracking-tight'>Batches</h2>
+              <p className='text-base font-semibold text-slate-500'>
+                Batches are only used for monthly, 2-month and 3-month courses. This course is a
+                one-time purchase, so students can enroll any time without choosing a batch.
+              </p>
+            </div>
+          )}
         </div>
 
         {/* RIGHT COLUMN (MEDIA, STATUS, PRICING, SYSTEM INSTRUCTORS) */}

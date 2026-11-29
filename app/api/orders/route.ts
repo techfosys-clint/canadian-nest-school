@@ -131,6 +131,17 @@ export async function POST(request: Request) {
         )
       : null;
 
+    if (body.acceptRefundPolicy !== true) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Please agree to the Return & Refund Policy to place your order.',
+          code: 'REFUND_POLICY_NOT_ACCEPTED',
+        },
+        { status: 400 },
+      );
+    }
+
     if (!lines?.length || !shippingName || !shippingPhone) {
       return NextResponse.json(
         {
@@ -176,7 +187,7 @@ export async function POST(request: Request) {
           return NextResponse.json(
             {
               success: false,
-              error: `You already own "${product.title}". Open it from My Orders in your dashboard.`,
+              error: `You already own "${product.title}". Open it from My eBooks in your dashboard.`,
               code: 'EBOOK_ALREADY_OWNED',
             },
             { status: 400 },

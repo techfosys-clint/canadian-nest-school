@@ -1,6 +1,7 @@
 'use client';
 
 import { useCart } from '@/context/CartContext';
+import { useLocale } from '@/context/LocaleContext';
 import CourseTrailerPlayer from '@/components/CourseTrailerPlayer';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -48,6 +49,7 @@ export default function ProductDetailClient({
   product: ProductData;
 }) {
   const router = useRouter();
+  const { locale } = useLocale();
   const { addItem, replaceCart, requireLogin } = useCart();
   const [quantity, setQuantity] = useState(1);
   const [activeImage, setActiveImage] = useState(product.thumbnail);
@@ -84,7 +86,7 @@ export default function ProductDetailClient({
         quantity: Math.min(quantity, maxQty),
       },
     ]);
-    router.push('/shop-checkout');
+    router.push(`/shop-checkout?lang=${locale}`);
   };
 
   return (
@@ -211,6 +213,8 @@ export default function ProductDetailClient({
               </div>
             ) : (
               <>
+                {/* eBooks are one copy per student, so no quantity picker. */}
+                {product.productType !== 'ebook' && (
                 <div className='flex items-center gap-4'>
                   <span className='text-base font-bold text-zinc-700'>
                     Quantity
@@ -237,6 +241,7 @@ export default function ProductDetailClient({
                     </button>
                   </div>
                 </div>
+                )}
 
                 <div className='flex flex-col sm:flex-row gap-3'>
                   <button
@@ -268,11 +273,20 @@ export default function ProductDetailClient({
             )}
 
             <div className='flex items-center gap-6 pt-3 border-t border-zinc-100'>
-              <div className='flex items-center gap-2 text-sm font-semibold text-zinc-500'>
-                <FiTruck className='h-4 w-4 text-[#E61C24]' />
-                <span>Home Delivery</span>
+              <div className='flex items-center gap-2 text-base font-semibold text-zinc-500'>
+                {product.productType === 'ebook' ? (
+                  <>
+                    <FiBookOpen className='h-4 w-4 text-[#E61C24]' />
+                    <span>Read online instantly</span>
+                  </>
+                ) : (
+                  <>
+                    <FiTruck className='h-4 w-4 text-[#E61C24]' />
+                    <span>Home Delivery</span>
+                  </>
+                )}
               </div>
-              <div className='flex items-center gap-2 text-sm font-semibold text-zinc-500'>
+              <div className='flex items-center gap-2 text-base font-semibold text-zinc-500'>
                 <FiShield className='h-4 w-4 text-[#E61C24]' />
                 <span>Secure Payment</span>
               </div>

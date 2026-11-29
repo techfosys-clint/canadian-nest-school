@@ -5,7 +5,7 @@ import { connectToDatabase } from '@/lib/db/mongodb'
 import { Lesson } from '@/lib/db/models/Lesson'
 import { WatchSession } from '@/lib/db/models/WatchSession'
 import { assertCourseContentAccess } from '@/lib/subscriptions/access'
-import { isExternalEmbed, isAllowedOrigin, isStreamConfigured } from '@/lib/stream'
+import { isExternalEmbed, isAllowedOrigin } from '@/lib/stream'
 
 const MAX_DEVICES = Number(process.env.STREAM_MAX_DEVICES || 2)
 const ACTIVE_WINDOW_MS = 5 * 60 * 1000 // a device counts as active if seen in last 5 min
@@ -32,9 +32,8 @@ export async function guardStream(
     return { ok: false, status: 403, error: 'Forbidden origin.' }
   }
 
-  if (!isStreamConfigured) {
-    return { ok: false, status: 503, error: 'Video storage is not configured.' }
-  }
+  // Without a bucket, videos are streamed from the server's disk
+  // (getVideoObject falls back to storage/study-materials/).
 
   await connectToDatabase()
 

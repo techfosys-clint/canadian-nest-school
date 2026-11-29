@@ -248,7 +248,7 @@ export async function POST(request: Request) {
 
     const {
       availablePaymentPlans,
-      isRecurringCourse,
+      courseUsesBatches,
     } = await import('@/lib/subscriptions/billing')
     const { canStudentJoinBatch } = await import('@/lib/batchCapacity')
     const { Batch } = await import('@/lib/db/models/Batch')
@@ -264,7 +264,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Accept the payment schedule before enrolling.' }, { status: 400 })
     }
     const paymentTermsAcceptedAt = isRecurring ? new Date() : undefined
-    const requiresBatch = isRecurringCourse(course) || await Batch.exists({ course: courseId })
+    const requiresBatch = courseUsesBatches(course)
 
     // Monthly/quarterly: several batches may be open at once. The student
     // picks one. A single open batch is accepted even if the client omits it.

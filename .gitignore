@@ -40,3 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 enrollments-error.log
+
+# uploaded files kept on disk when no S3/R2 bucket is configured
+/storage/

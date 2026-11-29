@@ -1,6 +1,7 @@
 'use client';
 
 import { useCart } from '@/context/CartContext';
+import { useLocale } from '@/context/LocaleContext';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -19,6 +20,7 @@ function formatPrice(price: number): string {
 
 export default function CartPageClient() {
   const router = useRouter();
+  const { locale } = useLocale();
   const {
     items,
     authLoading,
@@ -105,12 +107,17 @@ export default function CartPageClient() {
                           {item.title}
                         </p>
                         <p className='text-base font-semibold text-zinc-500'>
-                          {formatPrice(item.price)} each
+                          {item.digital ? formatPrice(item.price) : `${formatPrice(item.price)} each`}
                         </p>
                       </div>
                     </Link>
 
                     <div className='flex items-center justify-between sm:justify-end gap-4'>
+                      {item.digital ? (
+                        <span className='px-3 py-1.5 rounded-lg bg-zinc-50 border border-zinc-200 text-base font-semibold text-zinc-600'>
+                          Digital eBook
+                        </span>
+                      ) : (
                       <div className='flex items-center gap-2 bg-zinc-50 border border-zinc-200 rounded-lg px-2 py-1'>
                         <button
                           type='button'
@@ -135,6 +142,7 @@ export default function CartPageClient() {
                           <FiPlus className='h-4 w-4' />
                         </button>
                       </div>
+                      )}
 
                       <p className='text-base font-bold text-zinc-800 min-w-20 text-right'>
                         {formatPrice(item.price * item.quantity)}
@@ -162,7 +170,7 @@ export default function CartPageClient() {
                 </div>
                 <button
                   type='button'
-                  onClick={() => router.push('/shop-checkout')}
+                  onClick={() => router.push(`/shop-checkout?lang=${locale}`)}
                   className='inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-[#E61C24] text-white text-base font-bold hover:bg-[#c91820] transition-colors cursor-pointer'
                 >
                   Proceed to Checkout

@@ -6,8 +6,7 @@ import '@/lib/db/models/Category'
 import '@/lib/db/models/Media'
 import '@/lib/db/models/User'
 import CheckoutFormClient from './CheckoutFormClient'
-import { Batch } from '@/lib/db/models/Batch'
-import { availablePaymentPlans, isRecurringCourse } from '@/lib/subscriptions/billing'
+import { availablePaymentPlans, courseUsesBatches } from '@/lib/subscriptions/billing'
 import { safeId } from '@/lib/db/safeId'
 
 type Props = {
@@ -36,7 +35,7 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
     title: course.title || '',
     summary: course.summary || '',
     plans: availablePaymentPlans(course),
-    requiresBatch: isRecurringCourse(course) || !!await Batch.exists({ course: courseId }),
+    requiresBatch: courseUsesBatches(course),
     imageUrl:
       course.thumbnail?.sizes?.card?.url ??
       course.thumbnail?.sizes?.hero?.url ??

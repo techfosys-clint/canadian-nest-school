@@ -6,10 +6,15 @@ export const metadata = {
   description: 'Complete your shop order checkout.',
 };
 
-export default function ShopCheckoutPage() {
+export default async function ShopCheckoutPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ lang?: string }>;
+}) {
+  const { lang } = await searchParams;
   return (
     <div className='min-h-screen bg-zinc-50/50'>
-      <ShopCheckoutFormClient />
+      <ShopCheckoutFormClient lang={lang} />
     </div>
   );
 }

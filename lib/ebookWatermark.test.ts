@@ -18,3 +18,11 @@ describe('e-book watermark', () => {
     expect(svg).not.toContain('<b>')
   })
 })
+
+describe('watermark density', () => {
+  it('places the text only a few times, lightly', () => {
+    const svg = watermarkSvg(1600, 2200, 'Rahim · 017').toString()
+    expect(svg.match(/<text /g)).toHaveLength(4)
+    expect(svg).toContain('fill-opacity="0.16"')
+  })
+})

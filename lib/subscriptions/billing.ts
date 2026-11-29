@@ -44,6 +44,17 @@ export function isRecurringCourse(
   return course?.paymentPlans?.length ? course.paymentPlans.some(plan => isRecurringBillingType(plan.type)) : isRecurringBillingType(course?.billingType)
 }
 
+/**
+ * Batches (intake groups with a join window) are only used by recurring
+ * courses (monthly / 2-month / 3-month). One-time courses are bought any time
+ * without a batch, even if old batches still exist for them.
+ */
+export function courseUsesBatches(
+  course: Pick<ICourse, 'billingType' | 'paymentPlans'> | null | undefined,
+): boolean {
+  return isRecurringCourse(course)
+}
+
 export function isMonthlyEnrollment(
   enrollment: Pick<IEnrollment, 'billingType'> | null | undefined,
 ): boolean {

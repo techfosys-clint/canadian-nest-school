@@ -1,5 +1,4 @@
-import { Batch } from '@/lib/db/models/Batch';
-import { courseFee, isRecurringCourse } from '@/lib/subscriptions/billing';
+import { courseFee, courseUsesBatches } from '@/lib/subscriptions/billing';
 import CourseCertificateSample from '@/components/CourseCertificateSample';
 import CourseTrailerPlayer from '@/components/CourseTrailerPlayer';
 import EnrollButton from '@/components/EnrollButton';
@@ -130,7 +129,7 @@ export default async function CourseDetailPage({ params }: Props) {
   const requirements = localized.requirements;
 
   const displayPrice = courseFee(course);
-  const requiresBatch = isRecurringCourse(course) || !!await Batch.exists({ course: course._id });
+  const requiresBatch = courseUsesBatches(course);
   const levelLabel =
     t.levels[(course.level as keyof typeof t.levels) || 'all'] || t.levels.all;
 

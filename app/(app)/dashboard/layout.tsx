@@ -128,6 +128,7 @@ export default function DashboardLayout({
       href: '/dashboard/certificates',
       icon: FiAward,
     },
+    { label: 'My eBooks', href: '/dashboard/ebooks', icon: FiBook },
     { label: 'My Orders', href: '/dashboard/orders', icon: FiPackage },
     {
       label: 'Payment History',

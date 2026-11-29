@@ -2,7 +2,7 @@ import { canStudentJoinBatch } from '@/lib/batchCapacity'
 import { Batch } from '@/lib/db/models/Batch'
 import { Course } from '@/lib/db/models/Course'
 import { connectToDatabase } from '@/lib/db/mongodb'
-import { isRecurringCourse } from '@/lib/subscriptions/billing'
+import { courseUsesBatches } from '@/lib/subscriptions/billing'
 import { NextResponse } from 'next/server'
 
 type Props = {
@@ -31,7 +31,7 @@ export async function GET(_request: Request, { params }: Props) {
       )
     }
 
-    if (!isRecurringCourse(course) && !await Batch.exists({ course: courseId })) {
+    if (!courseUsesBatches(course)) {
       return NextResponse.json({
         success: true,
         requiresBatch: false,

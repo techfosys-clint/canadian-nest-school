@@ -1,140 +1,160 @@
 'use client'
 
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useState } from 'react'
-import { FiArrowLeft, FiChevronLeft, FiChevronRight } from 'react-icons/fi'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Lightbox, { type ControllerRef } from 'yet-another-react-lightbox'
+import Counter from 'yet-another-react-lightbox/plugins/counter'
+import Fullscreen from 'yet-another-react-lightbox/plugins/fullscreen'
+import Zoom from 'yet-another-react-lightbox/plugins/zoom'
+import 'yet-another-react-lightbox/styles.css'
+import 'yet-another-react-lightbox/plugins/counter.css'
 
+/**
+ * Full-screen eBook reader (Yet Another React Lightbox).
+ * Pages are per-student watermarked images; there is no PDF in the browser,
+ * and the library's download/share add-ons are deliberately not used.
+ */
 export default function EbookReaderClient({
   id,
   title,
   total,
-  current,
+  startPage,
 }: {
   id: string
   title: string
   total: number
-  current: number
+  startPage: number
 }) {
   const router = useRouter()
-  const [jump, setJump] = useState(String(current))
-  const [failed, setFailed] = useState<string | null>(null)
+  const controller = useRef<ControllerRef>(null)
+  const [index, setIndex] = useState(startPage - 1)
+  const [jump, setJump] = useState(String(startPage))
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  useEffect(() => {
-    setJump(String(current))
-    setFailed(null)
-  }, [current])
-
-  const goTo = useCallback(
-    (page: number) => {
-      if (!Number.isSafeInteger(page) || page < 1 || page > total || page === current) return
-      router.replace(`?page=${page}`, { scroll: false })
-    },
-    [router, total, current],
+  const slides = useMemo(
+    () =>
+      Array.from({ length: total }, (_, i) => ({
+        src: `/api/ebooks/${id}/${i + 1}`,
+        alt: `Page ${i + 1} of ${title}`,
+      })),
+    [id, title, total],
   )
 
-  // Arrow keys turn pages; save and print shortcuts do nothing here.
+  // Remember the page (URL + server, debounced) so the student can resume.
+  const onView = useCallback(
+    (current: number) => {
+      setIndex(current)
+      setJump(String(current + 1))
+      window.history.replaceState(null, '', `?page=${current + 1}`)
+      if (saveTimer.current) clearTimeout(saveTimer.current)
+      saveTimer.current = setTimeout(() => {
+        fetch(`/api/ebooks/${id}/progress`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ page: current + 1 }),
+          keepalive: true,
+        }).catch(() => {})
+      }, 800)
+    },
+    [id],
+  )
+
+  // Save and print shortcuts do nothing inside the reader.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null
-      const typing = target && ['INPUT', 'TEXTAREA'].includes(target.tagName)
-      if (!typing && event.key === 'ArrowRight') goTo(current + 1)
-      if (!typing && event.key === 'ArrowLeft') goTo(current - 1)
       const key = event.key.toLowerCase()
-      if ((event.ctrlKey || event.metaKey) && (key === 's' || key === 'p')) {
-        event.preventDefault()
-      }
+      if ((event.ctrlKey || event.metaKey) && (key === 's' || key === 'p')) event.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [goTo, current])
+  }, [])
 
-  // Preload the next page so turning pages feels instant.
-  useEffect(() => {
-    if (current < total) {
-      const img = new Image()
-      img.src = `/api/ebooks/${id}/${current + 1}`
+  const goToPage = (value: string) => {
+    const page = Number(value)
+    if (!Number.isSafeInteger(page) || page < 1 || page > total) {
+      setJump(String(index + 1))
+      return
     }
-  }, [id, current, total])
+    // Move the carousel directly to the requested page.
+    if (page - 1 !== index) setIndex(page - 1)
+  }
 
-  const button =
-    'inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-4 py-2.5 text-base font-semibold text-zinc-700 transition-colors hover:border-[#E61C24]/40 hover:text-[#E61C24] disabled:cursor-not-allowed disabled:opacity-40'
+  const goToPageBox = (
+    <form
+      key='go-to-page'
+      className='ebook-goto'
+      onSubmit={(e) => {
+        e.preventDefault()
+        goToPage(jump)
+      }}
+    >
+      <label htmlFor='ebook-goto-input'>Go to page</label>
+      <input
+        id='ebook-goto-input'
+        type='number'
+        inputMode='numeric'
+        min={1}
+        max={total}
+        value={jump}
+        onChange={(e) => setJump(e.target.value)}
+        onBlur={() => goToPage(jump)}
+      />
+    </form>
+  )
 
   return (
-    <main
-      className='ebook-reader container mx-auto px-4 py-8 select-none'
-      onContextMenu={(e) => e.preventDefault()}
-      onDragStart={(e) => e.preventDefault()}
-    >
-      {/* Printing the reader prints nothing. */}
-      <style>{'@media print { .ebook-reader { display: none !important; } }'}</style>
+    <div className='ebook-reader'>
+      <style>{`
+        @media print { .ebook-reader, .yarl__portal { display: none !important; } }
+        .yarl__root { --yarl__color_backdrop: #0b1020; }
+        .yarl__slide_image { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; background: #fff; border-radius: 4px; }
+        .ebook-title { position: absolute; top: 0; left: 0; right: 0; padding: 14px 120px 14px 16px; color: #e5e7eb; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; z-index: 1; }
+        .ebook-goto { display: flex; align-items: center; gap: 8px; color: #e5e7eb; font-size: 16px; margin-right: 8px; }
+        .ebook-goto label { white-space: nowrap; }
+        .ebook-goto input { width: 72px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: #fff; font-size: 16px; text-align: center; }
+        @media (max-width: 640px) { .ebook-goto label { display: none; } .ebook-goto input { width: 56px; } .ebook-title { display: none; } }
+        .yarl__counter { font-size: 16px; }
+      `}</style>
 
-      <Link
-        href='/dashboard/orders'
-        className='inline-flex items-center gap-2 text-base font-semibold text-zinc-500 hover:text-[#E61C24]'
-      >
-        <FiArrowLeft aria-hidden='true' /> Back to My Orders
-      </Link>
+      <Lightbox
+        open
+        close={() => router.push('/dashboard/ebooks')}
+        index={index}
+        slides={slides}
+        plugins={[Zoom, Counter, Fullscreen]}
+        carousel={{ finite: true, preload: 2, padding: '16px', imageFit: 'contain' }}
+        controller={{ ref: controller, closeOnBackdropClick: false, closeOnPullDown: false, closeOnPullUp: false }}
+        zoom={{ maxZoomPixelRatio: 2, scrollToZoom: true, doubleClickMaxStops: 2 }}
+        counter={{ separator: ' of ', container: { style: { top: 'auto', bottom: 0, left: 0, right: 0, textAlign: 'center' } } }}
+        toolbar={{ buttons: [goToPageBox, 'zoom', 'fullscreen', 'close'] }}
+        labels={{ Close: 'Close reader', Previous: 'Previous page', Next: 'Next page' }}
+        on={{ view: ({ index: current }) => onView(current) }}
+        render={{
+          controls: () => <div className='ebook-title'>{title}</div>,
+        }}
+        styles={{ container: { backgroundColor: '#0b1020' } }}
+        className='ebook-lightbox'
+      />
 
-      <h1 className='mt-3 text-2xl font-bold text-zinc-900'>{title}</h1>
-
-      <nav
-        className='sticky top-0 z-10 my-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white/95 p-3 backdrop-blur'
-        aria-label='Reader pages'
-      >
-        <button type='button' className={button} onClick={() => goTo(current - 1)} disabled={current <= 1}>
-          <FiChevronLeft aria-hidden='true' /> Previous
-        </button>
-
-        <form
-          className='flex items-center gap-2 text-base font-semibold text-zinc-600'
-          onSubmit={(e) => {
-            e.preventDefault()
-            goTo(Number(jump))
-          }}
-        >
-          <label htmlFor='ebook-page'>Page</label>
-          <input
-            id='ebook-page'
-            type='number'
-            inputMode='numeric'
-            min={1}
-            max={total}
-            value={jump}
-            onChange={(e) => setJump(e.target.value)}
-            onBlur={() => goTo(Number(jump))}
-            className='w-20 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-center text-base font-semibold text-zinc-800 outline-none focus:border-[#E61C24]/60'
-          />
-          <span>of {total}</span>
-        </form>
-
-        <button type='button' className={button} onClick={() => goTo(current + 1)} disabled={current >= total}>
-          Next <FiChevronRight aria-hidden='true' />
-        </button>
-      </nav>
-
-      {failed ? (
-        <div role='alert' className='rounded-lg border border-rose-200 bg-rose-50 p-6 text-center text-base font-semibold text-rose-700'>
-          {failed}
-        </div>
-      ) : (
-        // eslint-disable-next-line @next/next/no-img-element -- per-student watermarked image, never cached
-        <img
-          key={current}
-          src={`/api/ebooks/${id}/${current}`}
-          alt={`Page ${current} of ${title}`}
-          draggable={false}
-          onError={() =>
-            setFailed('This page could not be loaded. You may have reached the hourly page limit; please try again later.')
-          }
-          className='mx-auto h-auto w-full max-w-4xl select-none rounded-lg border border-zinc-200 bg-white'
-          style={{ WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } as React.CSSProperties}
-        />
-      )}
-
-      <p className='mt-4 text-center text-base text-zinc-500'>
-        Use the arrow keys or the buttons to turn pages. This copy is licensed to you; each page carries your name.
-      </p>
-    </main>
+      <noscript>JavaScript is required to read this eBook.</noscript>
+      <ImageGuard />
+    </div>
   )
+}
+
+/** Blocks right-click and dragging on page images inside the reader. */
+function ImageGuard() {
+  useEffect(() => {
+    const block = (event: Event) => {
+      const target = event.target as HTMLElement | null
+      if (target?.closest('.yarl__root')) event.preventDefault()
+    }
+    document.addEventListener('contextmenu', block)
+    document.addEventListener('dragstart', block)
+    return () => {
+      document.removeEventListener('contextmenu', block)
+      document.removeEventListener('dragstart', block)
+    }
+  }, [])
+  return null
 }

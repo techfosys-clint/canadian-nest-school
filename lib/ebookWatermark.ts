@@ -21,18 +21,27 @@ export function watermarkText(viewer: { name?: string; phone?: string; orderId?:
   return parts.join(' · ')
 }
 
-/** SVG overlay (same size as the page) with the text repeated diagonally. */
+/** How many times the text appears on each page, and how strongly. */
+export const WATERMARK_MARKS_PER_PAGE = 4
+export const WATERMARK_OPACITY = 0.16
+
+/**
+ * SVG overlay (same size as the page) with the text placed a few times down
+ * the page, alternating left and right, in a light grey.
+ */
 export function watermarkSvg(width: number, height: number, text: string): Buffer {
   const fontSize = Math.max(14, Math.floor(width / 36))
-  const rowHeight = fontSize * 7
   const safe = escapeXml(text)
+  const gap = height / WATERMARK_MARKS_PER_PAGE
+  const marks = Array.from({ length: WATERMARK_MARKS_PER_PAGE }, (_, i) => {
+    const y = Math.round(gap * i + gap / 2)
+    const right = i % 2 === 1
+    return (
+      `<text x="${right ? width - fontSize : fontSize}" y="${y}" text-anchor="${right ? 'end' : 'start'}" ` +
+      `fill="#475569" fill-opacity="${WATERMARK_OPACITY}" font-family="sans-serif" font-size="${fontSize}">${safe}</text>`
+    )
+  }).join('')
   return Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
-      `<defs><pattern id="mark" width="${width}" height="${rowHeight}" patternUnits="userSpaceOnUse">` +
-      `<text x="${fontSize}" y="${fontSize * 2.5}" fill="#475569" fill-opacity=".38" ` +
-      `font-family="sans-serif" font-size="${fontSize}">${safe}</text>` +
-      `<text x="${Math.floor(width / 2)}" y="${fontSize * 5.5}" fill="#475569" fill-opacity=".38" ` +
-      `font-family="sans-serif" font-size="${fontSize}">${safe}</text>` +
-      `</pattern></defs><rect width="100%" height="100%" fill="url(#mark)"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${marks}</svg>`,
   )
 }

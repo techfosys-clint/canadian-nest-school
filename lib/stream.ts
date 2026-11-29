@@ -1,5 +1,8 @@
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
+import fs from 'fs'
+import path from 'path'
+import { Readable } from 'stream'
 
 /**
  * Secure DIY video streaming helpers (Cloudflare R2 / S3-compatible).
@@ -76,7 +79,7 @@ export async function getSignedVideoUrl(
  * streaming proxy to support seeking via HTTP Range requests.
  */
 export async function getVideoObject(objectKey: string, range?: string) {
-  if (!isStreamConfigured || !streamClient) return null
+  if (!isStreamConfigured || !streamClient) return getLocalVideoObject(objectKey, range)
   const key = toObjectKey(objectKey)
   const input = { Bucket: process.env.S3_BUCKET!, Key: key, Range: range }
   try {
@@ -90,6 +93,55 @@ export async function getVideoObject(objectKey: string, range?: string) {
       ...input,
       Key: `study-materials/${key.slice('videos/'.length)}`,
     }))
+  }
+}
+
+const LOCAL_VIDEO_TYPES: Record<string, string> = {
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+  '.mkv': 'video/x-matroska',
+}
+
+/**
+ * Without a bucket, uploaded lesson videos are saved on the server's disk in
+ * storage/study-materials/ (see lib/storage.ts). This serves them with the
+ * same shape as the S3 response, including HTTP Range for seeking.
+ */
+export async function getLocalVideoObject(objectKey: string, range?: string) {
+  const key = toObjectKey(objectKey)
+  const match = key.match(/^(?:study-materials|videos)\/([^/\\]+)$/)
+  if (!match || match[1].includes('..')) return null
+  const filePath = path.join(process.cwd(), 'storage', 'study-materials', match[1])
+
+  let size: number
+  try {
+    size = (await fs.promises.stat(filePath)).size
+  } catch {
+    return null
+  }
+
+  let start = 0
+  let end = size - 1
+  let contentRange: string | undefined
+  const parsed = range?.match(/^bytes=(\d*)-(\d*)$/)
+  if (parsed && size > 0) {
+    if (parsed[1] === '' && parsed[2] !== '') {
+      start = Math.max(0, size - Number(parsed[2]))
+    } else {
+      start = Number(parsed[1] || 0)
+      if (parsed[2] !== '') end = Math.min(Number(parsed[2]), size - 1)
+    }
+    if (start > end || start >= size) return null
+    contentRange = `bytes ${start}-${end}/${size}`
+  }
+
+  const nodeStream = fs.createReadStream(filePath, { start, end })
+  return {
+    Body: Readable.toWeb(nodeStream) as unknown as ReadableStream,
+    ContentType: LOCAL_VIDEO_TYPES[path.extname(filePath).toLowerCase()] || 'video/mp4',
+    ContentLength: end - start + 1,
+    ContentRange: contentRange,
   }
 }
 

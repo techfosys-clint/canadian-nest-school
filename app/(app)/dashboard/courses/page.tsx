@@ -10,6 +10,7 @@ import CompletedCourseActions from '@/components/CompletedCourseActions';
 import { fetchReviewGatesForCourses } from '@/lib/certificates/downloadClient';
 import type { CompletionReviewState } from '@/lib/reviews/completionGate';
 import CourseCardBadges from '@/components/dashboard/CourseCardBadges';
+import { fetchSession } from '@/lib/client/sessionUser';
 
 interface UserSession {
   id: string;
@@ -75,7 +76,7 @@ export default function MyCoursesPage() {
   useEffect(() => {
     async function checkSessionAndFetchData() {
       try {
-        const sessionRes = await fetch('/api/auth/me');
+        const sessionRes = await fetchSession();
         const sessionData = await sessionRes.json();
 
         if (

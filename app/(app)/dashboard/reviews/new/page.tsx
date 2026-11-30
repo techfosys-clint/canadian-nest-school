@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import React, { useEffect, useState } from 'react'
 import { FiAlertCircle, FiArrowLeft, FiAward, FiStar } from 'react-icons/fi'
+import { fetchSession } from '@/lib/client/sessionUser';
 
 interface CourseItem {
   id: string
@@ -32,7 +33,7 @@ export default function NewReviewPage() {
   useEffect(() => {
     async function init() {
       try {
-        const sessionRes = await fetch('/api/auth/me')
+        const sessionRes = await fetchSession()
         const sessionData = await sessionRes.json()
 
         if (

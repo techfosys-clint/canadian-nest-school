@@ -14,6 +14,7 @@ import {
 } from 'react-icons/fi';
 import Swal from 'sweetalert2';
 import { isValidBdPhone, normalizePhone } from '@/lib/phone';
+import { clearSessionCache } from '@/lib/client/sessionUser';
 
 const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -252,6 +253,7 @@ export default function StudentProfile() {
 
       const data = await res.json();
       if (res.ok && data.success) {
+        clearSessionCache();
         Swal.fire({
           icon: 'success',
           title: 'Profile Updated',

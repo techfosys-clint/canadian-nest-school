@@ -11,6 +11,7 @@ import {
   FiVideo,
 } from 'react-icons/fi';
 import Swal from 'sweetalert2';
+import { fetchSession } from '@/lib/client/sessionUser';
 
 interface UserSession {
   id: string;
@@ -61,7 +62,7 @@ export default function LiveClassesPage() {
   useEffect(() => {
     async function init() {
       try {
-        const sessionRes = await fetch('/api/auth/me');
+        const sessionRes = await fetchSession();
         const sessionData = await sessionRes.json();
 
         if (

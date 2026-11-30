@@ -49,6 +49,9 @@ const BatchSchema = new Schema<IBatch>(
   { collection: 'batches', timestamps: true }
 )
 
+// Open batches are listed per course at checkout and in the admin panel.
+BatchSchema.index({ course: 1 })
+
 if (mongoose.models.Batch && !mongoose.models.Batch.schema.paths.firstClassAt) {
   delete mongoose.models.Batch
 }

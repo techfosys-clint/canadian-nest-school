@@ -4,6 +4,7 @@ import { formatBdDate, formatBdDateTime } from '@/lib/bdTime';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { FiCreditCard } from 'react-icons/fi';
+import { fetchSession } from '@/lib/client/sessionUser';
 
 type PaymentRow = {
   id: string;
@@ -34,7 +35,7 @@ export default function PaymentHistoryPage() {
   useEffect(() => {
     async function load() {
       try {
-        const sessionRes = await fetch('/api/auth/me');
+        const sessionRes = await fetchSession();
         const sessionData = await sessionRes.json();
         if (
           !sessionRes.ok ||

@@ -19,4 +19,8 @@ const ReviewSchema = new Schema<IReview>(
   { collection: 'reviews', timestamps: true }
 )
 
+// Course pages and the student's own reviews.
+ReviewSchema.index({ course: 1 })
+ReviewSchema.index({ student: 1 })
+
 export const Review = mongoose.models.Review || mongoose.model<IReview>('Review', ReviewSchema)

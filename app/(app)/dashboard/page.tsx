@@ -23,6 +23,7 @@ import SubscriptionFeeBanner from '@/components/SubscriptionFeeBanner';
 import { fetchReviewGatesForCourses } from '@/lib/certificates/downloadClient';
 import type { CompletionReviewState } from '@/lib/reviews/completionGate';
 import CourseCardBadges from '@/components/dashboard/CourseCardBadges';
+import { fetchSession } from '@/lib/client/sessionUser';
 
 interface UserSession {
   id: string;
@@ -115,7 +116,7 @@ export default function StudentDashboard() {
   useEffect(() => {
     async function checkSessionAndFetchData() {
       try {
-        const sessionRes = await fetch('/api/auth/me');
+        const sessionRes = await fetchSession();
         const sessionData = await sessionRes.json();
 
         if (
@@ -129,6 +130,18 @@ export default function StudentDashboard() {
         }
 
         setUser(sessionData.user);
+
+        // These don't depend on each other, so start them all now and let
+        // them load alongside the enrollments request (they used to run one
+        // after another, adding up to well over a second).
+        const jsonOrNull = (request: Promise<Response>) =>
+          request.then((res) => (res.ok ? res.json() : null)).catch(() => null);
+        const webinarsPromise = jsonOrNull(fetch('/api/live-webinars'));
+        const noticesPromise = jsonOrNull(
+          fetch('/api/subscriptions/notices', { cache: 'no-store' }),
+        );
+        const progressPromise = jsonOrNull(fetch('/api/progress'));
+        const submissionsPromise = jsonOrNull(fetch('/api/submissions'));
 
         // Fetch student's enrollments with depth=2 to populate course and media details
         const enrollmentsRes = await fetch('/api/enrollments?depth=2&scope=mine', {
@@ -372,34 +385,26 @@ export default function StudentDashboard() {
           });
         }
 
-        // Fetch upcoming live webinars for enrolled courses
-        const webinarsRes = await fetch('/api/live-webinars');
-        if (webinarsRes.ok) {
-          const webinarsData = await webinarsRes.json();
-          if (webinarsData.liveLessons) {
-            setWebinars(webinarsData.liveLessons);
-          }
+        const [webinarsData, noticesData, progressData, subsData] =
+          await Promise.all([
+            webinarsPromise,
+            noticesPromise,
+            progressPromise,
+            submissionsPromise,
+          ]);
+
+        // Upcoming live webinars for enrolled courses
+        if (webinarsData?.liveLessons) {
+          setWebinars(webinarsData.liveLessons);
         }
 
         // Fee notices for per-card Pay Now
-        try {
-          const noticesRes = await fetch('/api/subscriptions/notices', {
-            cache: 'no-store',
-          });
-          if (noticesRes.ok) {
-            const noticesData = await noticesRes.json();
-            if (noticesData.success && Array.isArray(noticesData.notices)) {
-              setFeeNotices(noticesData.notices);
-            }
-          }
-        } catch {
-          /* ignore */
+        if (noticesData?.success && Array.isArray(noticesData.notices)) {
+          setFeeNotices(noticesData.notices);
         }
 
-        // Fetch real progress data from API (DB-backed, cross-device)
-        const progressRes = await fetch('/api/progress');
-        if (progressRes.ok) {
-          const progressData = await progressRes.json();
+        // Real progress data from API (DB-backed, cross-device)
+        if (progressData) {
           const completedLessonsMap: Record<string, string[]> =
             progressData.completedLessons || {};
 
@@ -429,27 +434,19 @@ export default function StudentDashboard() {
           }
         }
 
-        // Fetch student's submissions and evaluate marks
-        try {
-          const subsRes = await fetch('/api/submissions');
-          if (subsRes.ok) {
-            const subsData = await subsRes.json();
-            if (subsData.success && subsData.submissions) {
-              setSubmissions(subsData.submissions);
-              let earned = 0;
-              let possible = 0;
-              subsData.submissions.forEach((s: any) => {
-                if (s.status === 'graded') {
-                  earned += s.marksObtained || 0;
-                  possible += s.totalMarks || 0;
-                }
-              });
-              setMarksEarned(earned);
-              setMarksPossible(possible);
+        // Student's submissions and marks
+        if (subsData?.success && subsData.submissions) {
+          setSubmissions(subsData.submissions);
+          let earned = 0;
+          let possible = 0;
+          subsData.submissions.forEach((s: any) => {
+            if (s.status === 'graded') {
+              earned += s.marksObtained || 0;
+              possible += s.totalMarks || 0;
             }
-          }
-        } catch (err) {
-          console.error('Failed to load academic submissions', err);
+          });
+          setMarksEarned(earned);
+          setMarksPossible(possible);
         }
       } catch (error) {
         console.error('Error fetching dashboard data:', error);

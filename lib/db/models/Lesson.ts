@@ -113,6 +113,9 @@ const LessonSchema = new Schema<ILesson>(
 )
 
 // Clear old model cache in development if newly added fields are not registered in compiled schema paths
+// Lessons are almost always loaded per course.
+LessonSchema.index({ course: 1 })
+
 if (
   mongoose.models.Lesson &&
   (!mongoose.models.Lesson.schema.paths.moduleName ||

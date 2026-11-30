@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { FiPackage, FiMapPin, FiCheckCircle } from 'react-icons/fi'
 import { formatBdDate } from '@/lib/bdTime'
+import { fetchSession } from '@/lib/client/sessionUser';
 
 interface UserSession {
   id: string
@@ -47,7 +48,7 @@ export default function MyOrdersPage() {
   useEffect(() => {
     async function init() {
       try {
-        const sessionRes = await fetch('/api/auth/me')
+        const sessionRes = await fetchSession()
         const sessionData = await sessionRes.json()
         if (!sessionRes.ok || !sessionData.authenticated) {
           router.push('/login')

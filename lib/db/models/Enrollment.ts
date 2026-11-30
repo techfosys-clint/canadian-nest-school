@@ -67,6 +67,11 @@ const EnrollmentSchema = new Schema<IEnrollment>(
   { collection: 'enrollments', timestamps: true }
 )
 
+// The student's own enrollments, including pending/failed checkouts (the
+// unique index above only covers completed ones), and per-course lists.
+EnrollmentSchema.index({ student: 1, createdAt: -1 })
+EnrollmentSchema.index({ course: 1 })
+
 if (
   mongoose.models.Enrollment &&
   (!mongoose.models.Enrollment.schema.paths.billingType ||

@@ -45,3 +45,21 @@ describe('healPaymentByMerchantTransactionId (used by the EPS IPN)', () => {
     expect(fixtures.completeRenewal).not.toHaveBeenCalled()
   })
 })
+
+describe('healStudentPendingEnrollments (runs on each dashboard load)', () => {
+  it('only re-checks checkouts from the last 3 days, so old abandoned ones never slow the dashboard', async () => {
+    const { healStudentPendingEnrollments } = await import('./healPendingEpsPayments')
+    const { Enrollment } = await import('@/lib/db/models/Enrollment')
+    const find = vi.fn(() => ({ sort: () => ({ limit: async () => [] }) }))
+    ;(Enrollment as any).find = find
+
+    await healStudentPendingEnrollments('student-id')
+
+    const query = (find.mock.calls[0] as any)[0]
+    expect(query.student).toBe('student-id')
+    expect(query.paymentStatus).toEqual({ $in: ['pending', 'failed'] })
+    const ageHours = (Date.now() - query.createdAt.$gte.getTime()) / 3_600_000
+    expect(ageHours).toBeCloseTo(72, 0)
+    expect(query.$or).toBeUndefined()
+  })
+})

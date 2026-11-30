@@ -1,4 +1,5 @@
 'use client';
+import { fetchSession } from '@/lib/client/sessionUser';
 
 import { AnimatePresence, motion } from 'framer-motion';
 import Link from 'next/link';
@@ -54,7 +55,7 @@ export default function ReviewsPage() {
   useEffect(() => {
     async function init() {
       try {
-        const sessionRes = await fetch('/api/auth/me');
+        const sessionRes = await fetchSession();
         const sessionData = await sessionRes.json();
 
         if (

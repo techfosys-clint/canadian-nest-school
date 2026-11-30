@@ -1,5 +1,6 @@
  
 'use client';
+import { fetchSession } from '@/lib/client/sessionUser';
 
 import { useFeaturedLiveClass } from '@/lib/lessons/useFeaturedLiveClass';
 
@@ -33,7 +34,7 @@ export default function StudyHubPage() {
   useEffect(() => {
     async function checkSessionAndFetchData() {
       try {
-        const sessionRes = await fetch('/api/auth/me');
+        const sessionRes = await fetchSession();
         const sessionData = await sessionRes.json();
 
         if (

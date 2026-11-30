@@ -18,6 +18,7 @@ import {
   FiUser,
 } from 'react-icons/fi'
 import Swal from 'sweetalert2'
+import { fetchSession } from '@/lib/client/sessionUser';
 
 interface InstructorItem {
   id: string
@@ -168,7 +169,7 @@ export default function CourseCompleteReviewPage() {
     async function load() {
       if (!courseId) return
       try {
-        const sessionRes = await fetch('/api/auth/me')
+        const sessionRes = await fetchSession()
         const sessionData = await sessionRes.json()
         if (
           !sessionRes.ok ||

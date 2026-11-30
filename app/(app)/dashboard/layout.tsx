@@ -24,6 +24,7 @@ import {
   FiX,
 } from 'react-icons/fi';
 import Swal from 'sweetalert2';
+import { fetchSession } from '@/lib/client/sessionUser';
 
 interface UserSession {
   id: string;
@@ -48,7 +49,7 @@ export default function DashboardLayout({
   useEffect(() => {
     async function checkSession() {
       try {
-        const res = await fetch('/api/auth/me');
+        const res = await fetchSession();
         const data = await res.json();
 
         if (

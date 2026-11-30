@@ -499,7 +499,11 @@ export default function AdminLayout({
       }
     }
     verifyAdminSession();
-  }, [router, pathname, isPublicAdminRoute]);
+    // Checked once when the panel opens (and when moving between the public
+    // login/setup pages and the panel) — not on every page change, which
+    // added a request before each admin page. Suspended or logged-out
+    // accounts are still stopped on every request by proxy.ts and the APIs.
+  }, [router, isPublicAdminRoute]);
 
   const handleLogout = async () => {
     try {

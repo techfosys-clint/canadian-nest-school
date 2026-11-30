@@ -66,6 +66,9 @@ const OrderSchema = new Schema<IOrder>(
   { collection: 'orders', timestamps: true }
 )
 
+// A student's order history (newest first) and the shop thank-you page.
+OrderSchema.index({ student: 1, createdAt: -1 })
+
 if (mongoose.models.Order && !mongoose.models.Order.schema.path('stockShortfall')) delete mongoose.models.Order
 
 export const Order = mongoose.models.Order || mongoose.model<IOrder>('Order', OrderSchema)

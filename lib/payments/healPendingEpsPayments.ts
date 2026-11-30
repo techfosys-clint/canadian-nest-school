@@ -59,6 +59,7 @@ export async function healPaymentByMerchantTransactionId(
  * Re-check a student's open EPS enrollments so a successful payment that
  * never hit the browser callback still unlocks the course on next dashboard load.
  * Also re-checks recently failed ones (EPS lag / premature fail redirect).
+ * Only checkouts started within `recoverFailedWithinHours` (default 72).
  */
 export async function healStudentPendingEnrollments(
   studentId: string,
@@ -70,14 +71,15 @@ export async function healStudentPendingEnrollments(
     Date.now() - recoverFailedWithinHours * 60 * 60 * 1000,
   )
 
+  // Only checkouts started in the window. Older unpaid ones are abandoned:
+  // re-checking them with EPS on every dashboard load made the dashboard
+  // slower over time. The reconcile job, the IPN and the admin "verify
+  // payment" tool still cover anything older.
   const open = await Enrollment.find({
     student: studentId,
     merchantTransactionId: { $exists: true, $nin: [null, ''] },
-    $or: [
-      { paymentStatus: 'pending' },
-      { paymentStatus: 'failed', updatedAt: { $gte: failedSince } },
-      { paymentStatus: 'failed', createdAt: { $gte: failedSince } },
-    ],
+    paymentStatus: { $in: ['pending', 'failed'] },
+    createdAt: { $gte: failedSince },
   })
     .sort({ createdAt: -1 })
     .limit(limit)

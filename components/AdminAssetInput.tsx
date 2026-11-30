@@ -12,7 +12,7 @@ export default function AdminAssetInput({ kind, onUpload, onStart }: {
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   return (
-    <label className={`flex flex-col items-center gap-3 rounded-lg border-2 border-dashed border-slate-200 bg-slate-50 p-6 text-center text-base transition-colors focus-within:border-[#E61C24]/60 focus-within:ring-2 focus-within:ring-[#E61C24]/10 ${busy ? 'cursor-wait opacity-70' : 'cursor-pointer hover:border-[#E61C24]/60 hover:bg-red-50/30'}`}>
+    <label className={`relative flex flex-col items-center gap-3 rounded-lg border-2 border-dashed border-slate-200 bg-slate-50 p-6 text-center text-base transition-colors focus-within:border-[#E61C24]/60 focus-within:ring-2 focus-within:ring-[#E61C24]/10 ${busy ? 'cursor-wait opacity-70' : 'cursor-pointer hover:border-[#E61C24]/60 hover:bg-red-50/30'}`}>
       <span className='flex h-12 w-12 items-center justify-center rounded-lg bg-[#E61C24]/10 text-[#E61C24]'>
         <FiUploadCloud className='h-6 w-6' aria-hidden='true' />
       </span>

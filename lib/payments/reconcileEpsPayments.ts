@@ -1,7 +1,9 @@
 import { Enrollment } from '@/lib/db/models/Enrollment'
 import { Order } from '@/lib/db/models/Order'
+import { SubscriptionPayment } from '@/lib/db/models/SubscriptionPayment'
 import { completePaidEnrollment } from '@/lib/payments/completePaidEnrollment'
 import { completePaidOrder } from '@/lib/orders/completePaidOrder'
+import { completeSubscriptionPayment } from '@/lib/payments/completeSubscriptionPayment'
 
 export type ReconcileSummary = {
   enrollmentsChecked: number
@@ -12,15 +14,23 @@ export type ReconcileSummary = {
   ordersCompleted: number
   ordersFailed: number
   ordersPending: number
+  subscriptionsChecked: number
+  subscriptionsCompleted: number
+  subscriptionsFailed: number
+  subscriptionsPending: number
   errors: string[]
 }
+
+/** Unconfirmed renewals older than this are no longer re-checked. */
+const RENEWAL_RECHECK_DAYS = 7
 
 /**
  * Re-check EPS for open payments so Success emails that never returned to
  * the site still get written into the database.
  *
  * Includes:
- * - pending enrollments/orders with a merchantTransactionId
+ * - pending enrollments/orders/fee renewals with a merchantTransactionId
+ *   (renewals: only from the last RENEWAL_RECHECK_DAYS days)
  * - recently failed ones (recovery for the old "non-success = failed" bug)
  */
 export async function reconcileEpsPayments(options?: {
@@ -49,6 +59,10 @@ export async function reconcileEpsPayments(options?: {
     ordersCompleted: 0,
     ordersFailed: 0,
     ordersPending: 0,
+    subscriptionsChecked: 0,
+    subscriptionsCompleted: 0,
+    subscriptionsFailed: 0,
+    subscriptionsPending: 0,
     errors: [],
   }
 
@@ -109,6 +123,41 @@ export async function reconcileEpsPayments(options?: {
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err)
       summary.errors.push(`order ${order._id}: ${message}`)
+    }
+  }
+
+  // Monthly / 2-month / quarterly fee renewals.
+  const renewalsSince = new Date(
+    Date.now() - RENEWAL_RECHECK_DAYS * 24 * 60 * 60 * 1000,
+  )
+  const renewalQuery = {
+    merchantTransactionId: { $exists: true, $nin: [null, ''] },
+    createdAt: { $lt: minCreatedAt, $gte: renewalsSince },
+    $or: [
+      { paymentStatus: 'pending' },
+      { paymentStatus: 'failed', updatedAt: { $gte: failedSince } },
+      { paymentStatus: 'failed', createdAt: { $gte: failedSince } },
+    ],
+  }
+
+  const renewals = await SubscriptionPayment.find(renewalQuery)
+    .sort({ createdAt: -1 })
+    .limit(limit)
+
+  for (const renewal of renewals) {
+    summary.subscriptionsChecked += 1
+    try {
+      const result = await completeSubscriptionPayment(renewal)
+      if (result === 'completed' || result === 'already_completed') {
+        summary.subscriptionsCompleted += 1
+      } else if (result === 'failed') {
+        summary.subscriptionsFailed += 1
+      } else {
+        summary.subscriptionsPending += 1
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err)
+      summary.errors.push(`subscription payment ${renewal._id}: ${message}`)
     }
   }
 

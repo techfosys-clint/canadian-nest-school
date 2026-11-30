@@ -1,10 +1,12 @@
 import { Enrollment } from '@/lib/db/models/Enrollment'
 import { Order } from '@/lib/db/models/Order'
+import { SubscriptionPayment } from '@/lib/db/models/SubscriptionPayment'
 import { completePaidEnrollment } from '@/lib/payments/completePaidEnrollment'
 import { completePaidOrder } from '@/lib/orders/completePaidOrder'
+import { completeSubscriptionPayment } from '@/lib/payments/completeSubscriptionPayment'
 
 export type HealByMerchantResult = {
-  type: 'enrollment' | 'order' | 'none'
+  type: 'enrollment' | 'order' | 'subscription' | 'none'
   result?: string
   id?: string
 }
@@ -36,6 +38,17 @@ export async function healPaymentByMerchantTransactionId(
       type: 'order',
       result,
       id: order._id.toString(),
+    }
+  }
+
+  // Monthly / 2-month / quarterly fee renewals (merchantTransactionId SUB…).
+  const renewal = await SubscriptionPayment.findOne({ merchantTransactionId: txn })
+  if (renewal) {
+    const result = await completeSubscriptionPayment(renewal)
+    return {
+      type: 'subscription',
+      result,
+      id: renewal._id.toString(),
     }
   }
 

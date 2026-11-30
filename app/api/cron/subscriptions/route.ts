@@ -6,6 +6,7 @@ import { Student } from '@/lib/db/models/Student';
 import { SubscriptionSmsLog } from '@/lib/db/models/SubscriptionSmsLog';
 import { User } from '@/lib/db/models/User';
 import { connectToDatabase } from '@/lib/db/mongodb';
+import { healEnrollmentPendingRenewals } from '@/lib/payments/healPendingSubscriptionPayments';
 import { sendSms } from '@/lib/sms';
 import {
   addDays,
@@ -30,6 +31,20 @@ function isAuthorizedCron(request: Request): boolean {
 }
 
 /**
+ * True when an unconfirmed renewal for this enrollment turned out to be paid
+ * at EPS (its paidUntil has now moved forward). Any error counts as "not
+ * paid", so an EPS outage never stops blocking or reminders.
+ */
+async function renewalJustConfirmed(enrollmentId: unknown): Promise<boolean> {
+  try {
+    return (await healEnrollmentPendingRenewals(String(enrollmentId))) > 0;
+  } catch (err) {
+    console.error('Subscription cron: renewal re-check failed for', String(enrollmentId), err);
+    return false;
+  }
+}
+
+/**
  * Daily job: send monthly-fee SMS reminders + auto-block overdue enrollments.
  * Secure with Authorization: Bearer $CRON_SECRET
  */
@@ -44,13 +59,15 @@ async function run(request: Request) {
   const todayStart = bdStartOfToday(now);
 
   // ── Auto-block ──────────────────────────────────────────────
+  const enrollmentFields =
+    '_id course paidUntil accessStatus billingType paymentStatus paymentPlanSnapshot';
   const recurringEnrollments = await Enrollment.find({
     paymentStatus: 'completed',
     billingType: { $in: ['monthly', 'two_month', 'quarterly'] },
     paidUntil: { $exists: true },
     accessStatus: { $ne: 'blocked' },
   })
-    .select('_id course paidUntil accessStatus billingType paymentStatus paymentPlanSnapshot')
+    .select(enrollmentFields)
     .lean();
 
   let blocked = 0;
@@ -69,7 +86,13 @@ async function run(request: Request) {
     }
     if (!course) continue;
 
-    const snapshot = getSubscriptionAccessSnapshot(e, course, now);
+    let snapshot = getSubscriptionAccessSnapshot(e, course, now);
+    // A renewal paid at EPS whose redirect was lost hasn't extended paidUntil
+    // yet. Confirm it first, then re-check with the updated dates.
+    if (snapshot.isBlocked && (await renewalJustConfirmed(e._id))) {
+      const fresh = await Enrollment.findById(e._id).select(enrollmentFields).lean();
+      if (fresh) snapshot = getSubscriptionAccessSnapshot(fresh, course, now);
+    }
     if (snapshot.isBlocked) {
       await Enrollment.updateOne(
         { _id: e._id },
@@ -156,6 +179,13 @@ async function run(request: Request) {
         offsetDays: daysUntil,
       }).lean();
       if (alreadyThisOffset) {
+        smsSkipped += 1;
+        continue;
+      }
+
+      // Don't remind a student who already paid but whose renewal wasn't
+      // confirmed yet (paidUntil moves forward when it is).
+      if (await renewalJustConfirmed(e._id)) {
         smsSkipped += 1;
         continue;
       }

@@ -90,7 +90,7 @@ export async function POST(request: Request) {
 
     if (heal.type === 'none') {
       console.warn(
-        'EPS IPN: no enrollment/order for',
+        'EPS IPN: no enrollment/order/renewal for',
         payload.merchantTransactionId,
         'ipnStatus=',
         payload.status,

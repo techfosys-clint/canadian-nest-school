@@ -5,6 +5,9 @@ import { availablePaymentPlans } from '@/lib/subscriptions/billing';
 import { paymentPlanLabels, paymentPlanTypes, type PaymentPlan } from '@/lib/subscriptions/plans';
 
 import AdminDateField from '@/components/admin/AdminDateField';
+import BatchDetailsEditor from '@/components/admin/BatchDetailsEditor';
+import AdminDateTimeField from '@/components/admin/AdminDateTimeField';
+import AutoSaveDateTimeField from '@/components/admin/AutoSaveDateTimeField';
 import type { MediaItem } from '@/components/MediaPickerModal';
 import MediaPickerModal from '@/components/MediaPickerModal';
 import RichTextEditor from '@/components/RichTextEditor';
@@ -2307,16 +2310,14 @@ export default function CourseFormClient({
                         <input className='rounded-lg border border-slate-200 p-2' placeholder='Sat and Mon, 7:00 PM Dhaka time'
                           value={newBatchSchedule} onChange={event => setNewBatchSchedule(event.target.value)} />
                       </label>
-                      <label className='grid gap-1 font-semibold'>
+                      <div className='grid gap-1 font-semibold'>
                         First class (Dhaka time)
-                        <input type='datetime-local' className='rounded-lg border border-slate-200 p-2'
-                          value={newBatchFirstClass} onChange={event => setNewBatchFirstClass(event.target.value)} />
-                      </label>
-                      <label className='grid gap-1 font-semibold'>
+                        <AdminDateTimeField value={newBatchFirstClass} onChange={setNewBatchFirstClass} allowClear />
+                      </div>
+                      <div className='grid gap-1 font-semibold'>
                         Orientation (Dhaka time)
-                        <input type='datetime-local' className='rounded-lg border border-slate-200 p-2'
-                          value={newBatchOrientation} onChange={event => setNewBatchOrientation(event.target.value)} />
-                      </label>
+                        <AdminDateTimeField value={newBatchOrientation} onChange={setNewBatchOrientation} allowClear />
+                      </div>
                       <label className='grid gap-1 font-semibold'>
                         Duration in calendar months (optional)
                         <input type='number' min={1} max={120} className='rounded-lg border border-slate-200 p-2'
@@ -2509,6 +2510,14 @@ export default function CourseFormClient({
                                 </div>
                               )}
 
+                              <BatchDetailsEditor
+                                key={[batch._id, batch.name, batch.instructor?._id, batch.startDate, batch.endDate, batch.joinOpensAt, batch.joinClosesAt].join('|')}
+                                batch={batch}
+                                instructors={instructorsOptions}
+                                user={user}
+                                onSaved={fetchBatches}
+                              />
+
                               <div className='grid gap-4 sm:grid-cols-2'>
                                 <label className='grid gap-1 font-semibold'>
                                   Class days and time
@@ -2519,18 +2528,18 @@ export default function CourseFormClient({
                                       }
                                     }} />
                                 </label>
-                                <label className='grid gap-1 font-semibold'>
+                                <div className='grid gap-1 font-semibold'>
                                   First class (Dhaka time)
-                                  <input type='datetime-local' className='rounded-lg border border-slate-200 p-2'
-                                    defaultValue={batch.firstClassAt ? toBdInputValue(batch.firstClassAt) : ''}
-                                    onChange={event => handleUpdateBatchField(batch._id, 'firstClassAt', event.target.value)} />
-                                </label>
-                                <label className='grid gap-1 font-semibold'>
+                                  <AutoSaveDateTimeField
+                                    initialValue={batch.firstClassAt ? toBdInputValue(batch.firstClassAt) : ''}
+                                    onSave={value => handleUpdateBatchField(batch._id, 'firstClassAt', value)} />
+                                </div>
+                                <div className='grid gap-1 font-semibold'>
                                   Orientation (Dhaka time)
-                                  <input type='datetime-local' className='rounded-lg border border-slate-200 p-2'
-                                    defaultValue={batch.orientationDate ? toBdInputValue(batch.orientationDate) : ''}
-                                    onChange={event => handleUpdateBatchField(batch._id, 'orientationDate', event.target.value)} />
-                                </label>
+                                  <AutoSaveDateTimeField
+                                    initialValue={batch.orientationDate ? toBdInputValue(batch.orientationDate) : ''}
+                                    onSave={value => handleUpdateBatchField(batch._id, 'orientationDate', value)} />
+                                </div>
                               </div>
                               {/* Capacity & status controls */}
                               <div className='grid grid-cols-1 sm:grid-cols-3 gap-4'>

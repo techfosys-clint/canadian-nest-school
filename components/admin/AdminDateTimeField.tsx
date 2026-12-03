@@ -36,6 +36,8 @@ type Props = {
   onChange: (datetimeLocal: string) => void
   disabled?: boolean
   required?: boolean
+  /** Shows a clear button on the date, which empties the whole value. */
+  allowClear?: boolean
 }
 
 /** Date calendar + 15-minute time select. Value is `YYYY-MM-DDTHH:mm` (BD). */
@@ -45,6 +47,7 @@ export default function AdminDateTimeField({
   onChange,
   disabled = false,
   required = false,
+  allowClear = false,
 }: Props) {
   const { ymd, hm } = splitDateTime(value)
   const timeValue = TIME_OPTIONS.includes(hm)
@@ -75,6 +78,7 @@ export default function AdminDateTimeField({
         placeholder='Select date'
         disabled={disabled}
         required={required}
+        allowClear={allowClear}
       />
       <select
         aria-label='Time'

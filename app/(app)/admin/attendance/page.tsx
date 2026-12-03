@@ -12,6 +12,7 @@ import {
   FiInfo 
 } from 'react-icons/fi'
 import { bdTodayYmd, formatBdDate } from '@/lib/bdTime'
+import AdminDateField from '@/components/admin/AdminDateField'
 
 interface BatchItem {
   _id: string
@@ -344,12 +345,10 @@ export default function AttendanceAdminPage() {
                   <div className="flex items-center gap-2">
                     <FiCalendar className="text-[#E61C24] h-5 w-5 shrink-0" />
                     <span className="text-base font-bold text-slate-800">Class Registry Date</span>
-                    <input
-                      type="date"
+                    <AdminDateField
                       required
                       value={date}
-                      onChange={(e) => setDate(e.target.value)}
-                      className="bg-slate-50 border border-slate-200 focus:border-[#E61C24]/60 rounded-lg px-3 py-2 text-base font-semibold text-slate-800 outline-none cursor-pointer"
+                      onChange={setDate}
                     />
                   </div>
                   

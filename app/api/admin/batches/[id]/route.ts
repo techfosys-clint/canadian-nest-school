@@ -3,6 +3,7 @@ import { addCalendarMonths } from '@/lib/subscriptions/plans'
 import { NextResponse } from 'next/server'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { Batch } from '@/lib/db/models/Batch'
+import { Enrollment } from '@/lib/db/models/Enrollment'
 import { User } from '@/lib/db/models/User'
 import { verifyToken } from '@/lib/auth/auth'
 import { cookies } from 'next/headers'
@@ -114,7 +115,7 @@ export async function PUT(request: Request, { params }: Props) {
 
     const batch = await Batch.findById(id)
     if (!batch) {
-      return NextResponse.json({ error: 'Batch not found.' }, { status: 444 })
+      return NextResponse.json({ error: 'Batch not found.' }, { status: 404 })
     }
 
     // Instructors can only edit their own batches
@@ -122,11 +123,37 @@ export async function PUT(request: Request, { params }: Props) {
       return NextResponse.json({ error: 'Forbidden: You can only edit your own batches.' }, { status: 403 })
     }
 
+    if (startDate) {
+      const newStart = parseBdDate(startDate)
+      if (!Number.isFinite(newStart.getTime())) {
+        return NextResponse.json({ error: 'Enter a valid start date.' }, { status: 400 })
+      }
+      // Each student's monthly fee dates are copied from the start date when
+      // they enroll, so it can't move once anyone has joined.
+      if (newStart.getTime() !== new Date(batch.startDate).getTime()) {
+        const hasStudents =
+          batch.students.length > 0 ||
+          (await Enrollment.exists({ batch: batch._id, paymentStatus: 'completed' }))
+        if (hasStudents) {
+          return NextResponse.json(
+            { error: 'Students have already joined this batch, so its start date can no longer change. Create a new batch instead.' },
+            { status: 400 },
+          )
+        }
+      }
+      batch.startDate = newStart
+    }
+    if (endDate && !Number.isFinite(parseBdDate(endDate).getTime())) {
+      return NextResponse.json({ error: 'Enter a valid end date.' }, { status: 400 })
+    }
+
     if (name) batch.name = name
     if (instructor && user.role === 'admin') batch.instructor = instructor
-    if (startDate) batch.startDate = parseBdDate(startDate)
     if (durationMonths) batch.endDate = addCalendarMonths(batch.startDate, durationMonths)
     else if (endDate) batch.endDate = parseBdDate(endDate)
+    if (new Date(batch.endDate).getTime() <= new Date(batch.startDate).getTime()) {
+      return NextResponse.json({ error: 'The end date must be after the start date.' }, { status: 400 })
+    }
     if (firstClassAt !== undefined) batch.firstClassAt = firstClassAt ? parseBdDate(firstClassAt) : undefined
     if (classSchedule !== undefined) batch.classSchedule = String(classSchedule).trim()
     if (orientationDate !== undefined) batch.orientationDate = orientationDate ? parseBdDate(orientationDate) : undefined
@@ -199,7 +226,7 @@ export async function DELETE(request: Request, { params }: Props) {
 
     const batch = await Batch.findByIdAndDelete(id)
     if (!batch) {
-      return NextResponse.json({ error: 'Batch not found.' }, { status: 444 })
+      return NextResponse.json({ error: 'Batch not found.' }, { status: 404 })
     }
 
     return NextResponse.json({

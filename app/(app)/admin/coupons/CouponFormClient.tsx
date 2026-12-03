@@ -4,6 +4,7 @@ import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { FiArrowLeft, FiCheck, FiTag, FiAlertCircle } from 'react-icons/fi'
 import Swal from 'sweetalert2'
+import AdminDateField from '@/components/admin/AdminDateField'
 
 interface CouponFormClientProps {
   initialCoupon?: {
@@ -291,11 +292,11 @@ export default function CouponFormClient({ initialCoupon, courses = [] }: Coupon
             
             <div className="flex flex-col gap-2">
               <label className="text-base font-bold text-slate-600">Expiration Date</label>
-              <input
-                type="date"
+              <AdminDateField
                 value={expirationDate}
-                onChange={(e) => setExpirationDate(e.target.value)}
-                className="w-full px-4 py-3 rounded-lg bg-slate-100 border border-slate-200 focus:border-[#E61C24]/60 text-slate-800 font-semibold text-base focus:outline-none transition-colors"
+                onChange={setExpirationDate}
+                placeholder='Never expires'
+                allowClear
               />
             </div>
           </div>

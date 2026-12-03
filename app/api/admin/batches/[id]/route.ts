@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { Batch } from '@/lib/db/models/Batch'
 import { Enrollment } from '@/lib/db/models/Enrollment'
+import { isBatchInstructor, parseInstructorIds } from '@/lib/batches/instructors'
 import { User } from '@/lib/db/models/User'
 import { verifyToken } from '@/lib/auth/auth'
 import { cookies } from 'next/headers'
@@ -42,6 +43,7 @@ export async function GET(request: Request, { params }: Props) {
     const batch = await Batch.findById(id)
       .populate('course', 'title slug')
       .populate('instructor', 'name email')
+      .populate('instructors', 'name email')
       .populate('students', 'name email')
       .lean()
 
@@ -91,6 +93,7 @@ export async function PUT(request: Request, { params }: Props) {
     const {
       name,
       instructor,
+      instructors,
       classSchedule,
       firstClassAt,
       orientationDate,
@@ -118,8 +121,8 @@ export async function PUT(request: Request, { params }: Props) {
       return NextResponse.json({ error: 'Batch not found.' }, { status: 404 })
     }
 
-    // Instructors can only edit their own batches
-    if (user.role === 'instructor' && batch.instructor.toString() !== user._id.toString()) {
+    // Instructors can only edit batches they teach (main or co-instructor)
+    if (user.role === 'instructor' && !isBatchInstructor(batch, user._id)) {
       return NextResponse.json({ error: 'Forbidden: You can only edit your own batches.' }, { status: 403 })
     }
 
@@ -148,7 +151,17 @@ export async function PUT(request: Request, { params }: Props) {
     }
 
     if (name) batch.name = name
-    if (instructor && user.role === 'admin') batch.instructor = instructor
+    if (user.role === 'admin' && (instructors !== undefined || instructor)) {
+      const team = instructors !== undefined ? parseInstructorIds(instructors) : parseInstructorIds([instructor])
+      if (!team) {
+        return NextResponse.json({ error: 'Choose at least one instructor.' }, { status: 400 })
+      }
+      if ((await User.countDocuments({ _id: { $in: team } })) !== team.length) {
+        return NextResponse.json({ error: 'One of the chosen instructors no longer exists.' }, { status: 400 })
+      }
+      batch.instructor = team[0]
+      batch.instructors = team
+    }
     if (durationMonths) batch.endDate = addCalendarMonths(batch.startDate, durationMonths)
     else if (endDate) batch.endDate = parseBdDate(endDate)
     if (new Date(batch.endDate).getTime() <= new Date(batch.startDate).getTime()) {

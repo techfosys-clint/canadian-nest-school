@@ -4,12 +4,14 @@ import { useState } from 'react'
 import { FiSave } from 'react-icons/fi'
 import Swal from 'sweetalert2'
 import AdminDateField from '@/components/admin/AdminDateField'
+import InstructorMultiSelect from '@/components/admin/InstructorMultiSelect'
 import { parseBdDate, parseBdDateEndOfDay, toBdDateYmd } from '@/lib/bdTime'
 
 type Batch = {
   _id: string
   name: string
   instructor: { _id: string; name: string } | null
+  instructors?: { _id: string; name: string }[]
   startDate: string
   endDate: string
   joinOpensAt: string | null
@@ -20,7 +22,7 @@ type Batch = {
 type InstructorOption = { id: string; name: string; email: string }
 
 /**
- * Edits a batch's name, instructor, class dates and join window — the
+ * Edits a batch's name, instructors, class dates and join window — the
  * fields that used to be set only when the batch was created.
  *
  * The start date is locked once students have joined: each student's
@@ -38,9 +40,14 @@ export default function BatchDetailsEditor({
   user: { id: string; role: string }
   onSaved: () => void
 }) {
+  // Main instructor first, then co-instructors (older batches only have one).
+  const team = [batch.instructor, ...(batch.instructors ?? [])].filter(
+    (person): person is { _id: string; name: string } => Boolean(person),
+  )
+  const teamNames = Object.fromEntries(team.map((person) => [person._id, person.name]))
   const initial = {
     name: batch.name,
-    instructor: batch.instructor?._id ?? '',
+    instructors: [...new Set(team.map((person) => person._id))].join(','),
     startDate: toBdDateYmd(batch.startDate),
     endDate: toBdDateYmd(batch.endDate),
     joinOpens: toBdDateYmd(batch.joinOpensAt),
@@ -54,6 +61,8 @@ export default function BatchDetailsEditor({
     (key) => form[key] !== initial[key],
   )
 
+  const instructorIds = form.instructors ? form.instructors.split(',') : []
+
   const set = (key: keyof typeof initial) => (value: string) =>
     setForm((current) => ({ ...current, [key]: value }))
 
@@ -62,6 +71,7 @@ export default function BatchDetailsEditor({
 
   const save = async () => {
     if (!form.name.trim()) return warn('Enter a batch name.')
+    if (instructorIds.length === 0) return warn('Add at least one instructor.')
     if (!form.startDate || !form.endDate) return warn('Choose a start date and an end date.')
     if (parseBdDate(form.endDate).getTime() <= parseBdDate(form.startDate).getTime()) {
       return warn('The end date must be after the start date.')
@@ -74,9 +84,9 @@ export default function BatchDetailsEditor({
     }
 
     // Send only what changed.
-    const body: Record<string, string> = {}
+    const body: Record<string, string | string[]> = {}
     if (changed.includes('name')) body.name = form.name.trim()
-    if (changed.includes('instructor') && isAdmin) body.instructor = form.instructor
+    if (changed.includes('instructors') && isAdmin) body.instructors = instructorIds
     if (changed.includes('startDate')) body.startDate = form.startDate
     if (changed.includes('endDate')) body.endDate = form.endDate
     if (changed.includes('joinOpens')) body.joinOpensAt = joinOpens.toISOString()
@@ -104,7 +114,7 @@ export default function BatchDetailsEditor({
     <div className='space-y-4 rounded-lg border border-slate-200 bg-white p-4'>
       <h4 className='text-base font-bold text-slate-800'>Batch details</h4>
       <div className='grid gap-4 sm:grid-cols-2'>
-        <label className='grid gap-1.5 text-base font-semibold text-slate-600'>
+        <label className='grid min-w-0 content-start gap-1.5 text-base font-semibold text-slate-600'>
           Batch name
           <input
             type='text'
@@ -113,28 +123,19 @@ export default function BatchDetailsEditor({
             className='rounded-lg border border-slate-200 bg-white p-2.5 text-base font-semibold text-slate-800 outline-none focus:border-[#E61C24]/80'
           />
         </label>
-        <label className='grid gap-1.5 text-base font-semibold text-slate-600'>
-          Instructor
-          <select
-            value={form.instructor}
+        <div className='grid min-w-0 content-start gap-1.5 text-base font-semibold text-slate-600'>
+          Instructors
+          <InstructorMultiSelect
+            value={instructorIds}
+            onChange={(ids) => set('instructors')(ids.join(','))}
+            options={instructors}
+            user={user}
+            extraNames={teamNames}
             disabled={!isAdmin}
-            onChange={(event) => set('instructor')(event.target.value)}
-            className='cursor-pointer rounded-lg border border-slate-200 bg-white p-2.5 text-base font-semibold text-slate-800 outline-none disabled:cursor-not-allowed disabled:bg-slate-100'
-          >
-            {!form.instructor && <option value=''>-- Select Instructor --</option>}
-            {batch.instructor && !instructors.some((ins) => ins.id === batch.instructor!._id) && batch.instructor._id !== user.id && (
-              <option value={batch.instructor._id}>{batch.instructor.name}</option>
-            )}
-            <option value={user.id}>Myself ({user.role})</option>
-            {instructors.filter((ins) => ins.id !== user.id).map((ins) => (
-              <option key={ins.id} value={ins.id}>
-                {ins.name} ({ins.email})
-              </option>
-            ))}
-          </select>
-          {!isAdmin && <span className='font-normal text-slate-500'>Only an admin can change the instructor.</span>}
-        </label>
-        <div className='grid gap-1.5'>
+          />
+          {!isAdmin && <span className='font-normal text-slate-500'>Only an admin can change the instructors.</span>}
+        </div>
+        <div className='grid min-w-0 content-start gap-1.5'>
           <span className='text-base font-semibold text-slate-600'>Start date</span>
           <AdminDateField value={form.startDate} onChange={set('startDate')} disabled={hasStudents} required />
           {hasStudents && (
@@ -143,15 +144,15 @@ export default function BatchDetailsEditor({
             </span>
           )}
         </div>
-        <div className='grid gap-1.5'>
+        <div className='grid min-w-0 content-start gap-1.5'>
           <span className='text-base font-semibold text-slate-600'>End date</span>
           <AdminDateField value={form.endDate} onChange={set('endDate')} required />
         </div>
-        <div className='grid gap-1.5'>
+        <div className='grid min-w-0 content-start gap-1.5'>
           <span className='text-base font-semibold text-slate-600'>Join opens</span>
           <AdminDateField value={form.joinOpens} onChange={set('joinOpens')} required />
         </div>
-        <div className='grid gap-1.5'>
+        <div className='grid min-w-0 content-start gap-1.5'>
           <span className='text-base font-semibold text-slate-600'>Join closes</span>
           <AdminDateField value={form.joinCloses} onChange={set('joinCloses')} required />
           <span className='text-base text-slate-500'>Students can join until the end of this day (Bangladesh time).</span>

@@ -6,6 +6,7 @@ import { paymentPlanLabels, paymentPlanTypes, type PaymentPlan } from '@/lib/sub
 
 import AdminDateField from '@/components/admin/AdminDateField';
 import BatchDetailsEditor from '@/components/admin/BatchDetailsEditor';
+import InstructorMultiSelect from '@/components/admin/InstructorMultiSelect';
 import AdminDateTimeField from '@/components/admin/AdminDateTimeField';
 import AutoSaveDateTimeField from '@/components/admin/AutoSaveDateTimeField';
 import type { MediaItem } from '@/components/MediaPickerModal';
@@ -409,6 +410,7 @@ export default function CourseFormClient({
     _id: string;
     name: string;
     instructor: { _id: string; name: string } | null;
+    instructors?: { _id: string; name: string }[];
     startDate: string;
     endDate: string;
     firstClassAt?: string;
@@ -431,10 +433,11 @@ export default function CourseFormClient({
   // Add-batch inline form
   const [showAddBatchForm, setShowAddBatchForm] = useState(false);
   const [newBatchName, setNewBatchName] = useState('');
-  const [newBatchInstructor, setNewBatchInstructor] = useState('');
+  const [newBatchInstructors, setNewBatchInstructors] = useState<string[]>(
+    user.role === 'instructor' ? [user.id] : [],
+  );
   const [newBatchStart, setNewBatchStart] = useState('');
   const [newBatchEnd, setNewBatchEnd] = useState('');
-  const [newBatchDuration, setNewBatchDuration] = useState('');
   const [newBatchSchedule, setNewBatchSchedule] = useState('');
   const [newBatchFirstClass, setNewBatchFirstClass] = useState('');
   const [newBatchOrientation, setNewBatchOrientation] = useState('');
@@ -459,6 +462,7 @@ export default function CourseFormClient({
               _id: b._id,
               name: b.name,
               instructor: b.instructor,
+              instructors: b.instructors || [],
               startDate: b.startDate,
               endDate: b.endDate,
               classSchedule: b.classSchedule,
@@ -514,9 +518,9 @@ export default function CourseFormClient({
     if (!savedCourseId) return;
     if (
       !newBatchName.trim() ||
-      !newBatchInstructor ||
+      newBatchInstructors.length === 0 ||
       !newBatchStart ||
-      (!newBatchEnd && !newBatchDuration) ||
+      !newBatchEnd ||
       !newBatchJoinOpens ||
       !newBatchJoinCloses
     ) {
@@ -524,6 +528,17 @@ export default function CourseFormClient({
         icon: 'warning',
         title: 'Missing Fields',
         text: 'Please fill in batch name, instructor, class dates, and join window.',
+        background: '#ffffff',
+        color: '#1a1a1a',
+      });
+      return;
+    }
+
+    if (parseBdDate(newBatchEnd).getTime() <= parseBdDate(newBatchStart).getTime()) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Invalid Class Dates',
+        text: 'The end date must be after the start date.',
         background: '#ffffff',
         color: '#1a1a1a',
       });
@@ -554,10 +569,9 @@ export default function CourseFormClient({
         body: JSON.stringify({
           name: newBatchName,
           course: savedCourseId,
-          instructor: newBatchInstructor,
+          instructors: newBatchInstructors,
           startDate: newBatchStart,
           endDate: newBatchEnd || undefined,
-          durationMonths: newBatchDuration ? Number(newBatchDuration) : undefined,
           classSchedule: newBatchSchedule,
           firstClassAt: newBatchFirstClass || undefined,
           orientationDate: newBatchOrientation || undefined,
@@ -570,10 +584,9 @@ export default function CourseFormClient({
       if (!res.ok) throw new Error(data.error || 'Failed to create batch.');
 
       setNewBatchName('');
-      setNewBatchInstructor('');
+      setNewBatchInstructors(user.role === 'instructor' ? [user.id] : []);
       setNewBatchStart('');
       setNewBatchEnd('');
-      setNewBatchDuration('');
       setNewBatchSchedule('');
       setNewBatchOrientation('');
       setNewBatchFirstClass('');
@@ -2285,25 +2298,17 @@ export default function CourseFormClient({
                           className='bg-white border border-slate-200 focus:border-[#E61C24]/80 rounded-lg p-3 text-base font-semibold outline-none w-full'
                         />
                       </div>
-                      <div className='flex flex-col gap-1.5'>
+                      <div className='flex min-w-0 flex-col gap-1.5'>
                         <label className='text-base font-bold text-slate-600'>
-                          Instructor *
+                          Instructors *
                         </label>
-                        <select
-                          value={newBatchInstructor}
-                          onChange={(e) =>
-                            setNewBatchInstructor(e.target.value)
-                          }
-                          className='bg-white border border-slate-200 rounded-lg p-3 text-base font-semibold outline-none w-full cursor-pointer'
-                        >
-                          <option value=''>-- Select Instructor --</option>
-                          <option value={user.id}>Myself ({user.role})</option>
-                          {instructorsOptions.map((ins) => (
-                            <option key={ins.id} value={ins.id}>
-                              {ins.name} ({ins.email})
-                            </option>
-                          ))}
-                        </select>
+                        <InstructorMultiSelect
+                          value={newBatchInstructors}
+                          onChange={setNewBatchInstructors}
+                          options={instructorsOptions}
+                          user={user}
+                          disabled={user.role === 'instructor'}
+                        />
                       </div>
                       <label className='grid gap-1 font-semibold'>
                         Class days and time
@@ -2318,11 +2323,6 @@ export default function CourseFormClient({
                         Orientation (Dhaka time)
                         <AdminDateTimeField value={newBatchOrientation} onChange={setNewBatchOrientation} allowClear />
                       </div>
-                      <label className='grid gap-1 font-semibold'>
-                        Duration in calendar months (optional)
-                        <input type='number' min={1} max={120} className='rounded-lg border border-slate-200 p-2'
-                          value={newBatchDuration} onChange={event => setNewBatchDuration(event.target.value)} />
-                      </label>
                       <div className='flex flex-col gap-1.5'>
                         <label className='text-base font-bold text-slate-600'>
                           Start Date *
@@ -2338,7 +2338,6 @@ export default function CourseFormClient({
                           End Date *
                         </label>
                         <AdminDateField
-                          disabled={!!newBatchDuration}
                           value={newBatchEnd}
                           onChange={setNewBatchEnd}
                           required
@@ -2434,7 +2433,13 @@ export default function CourseFormClient({
                               <div className='flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold text-slate-500 mt-1'>
                                 <span className='flex items-center gap-1.5'>
                                   <FiUser className='h-3.5 w-3.5' />
-                                  {batch.instructor?.name || 'Unassigned'}
+                                  {(() => {
+                                    const names = [batch.instructor, ...(batch.instructors || [])]
+                                      .filter((person): person is { _id: string; name: string } => Boolean(person))
+                                      .filter((person, index, all) => all.findIndex((other) => other._id === person._id) === index)
+                                      .map((person) => person.name);
+                                    return names.length ? names.join(', ') : 'Unassigned';
+                                  })()}
                                 </span>
                                 <span className='flex items-center gap-1.5'>
                                   <FiCalendar className='h-3.5 w-3.5' />
@@ -2511,7 +2516,7 @@ export default function CourseFormClient({
                               )}
 
                               <BatchDetailsEditor
-                                key={[batch._id, batch.name, batch.instructor?._id, batch.startDate, batch.endDate, batch.joinOpensAt, batch.joinClosesAt].join('|')}
+                                key={[batch._id, batch.name, batch.instructor?._id, ...(batch.instructors || []).map((person) => person._id), batch.startDate, batch.endDate, batch.joinOpensAt, batch.joinClosesAt].join('|')}
                                 batch={batch}
                                 instructors={instructorsOptions}
                                 user={user}

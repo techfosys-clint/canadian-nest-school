@@ -6,6 +6,7 @@ import { Batch } from '@/lib/db/models/Batch'
 import { User } from '@/lib/db/models/User'
 import { verifyToken } from '@/lib/auth/auth'
 import { cookies } from 'next/headers'
+import { batchesTaughtBy, parseInstructorIds } from '@/lib/batches/instructors'
 
 export async function GET(request: Request) {
   try {
@@ -28,11 +29,9 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Forbidden: Insufficient permissions.' }, { status: 403 })
     }
 
-    // Build filter based on role (Instructors only see their own batches)
-    const filter: any = {}
-    if (user.role === 'instructor') {
-      filter.instructor = user._id
-    }
+    // Build filter based on role (instructors only see batches they teach,
+    // as main or co-instructor)
+    const filter: any = user.role === 'instructor' ? batchesTaughtBy(user._id) : {}
 
     const { searchParams } = new URL(request.url)
     const courseId = searchParams.get('course')
@@ -43,6 +42,7 @@ export async function GET(request: Request) {
     const batches = await Batch.find(filter)
       .populate('course', 'title slug')
       .populate('instructor', 'name email')
+      .populate('instructors', 'name email')
       .populate('students', 'name email phone')
       .sort({ createdAt: -1 })
       .lean()
@@ -93,6 +93,7 @@ export async function POST(request: Request) {
       name,
       course,
       instructor,
+      instructors,
       classSchedule,
       firstClassAt,
       orientationDate,
@@ -125,6 +126,15 @@ export async function POST(request: Request) {
       )
     }
 
+    const start = parseBdDate(startDate)
+    const end = durationMonths ? addCalendarMonths(start, durationMonths) : parseBdDate(endDate)
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
+      return NextResponse.json({ error: 'Enter a valid start date and end date.' }, { status: 400 })
+    }
+    if (end.getTime() <= start.getTime()) {
+      return NextResponse.json({ error: 'The end date must be after the start date.' }, { status: 400 })
+    }
+
     const opens = new Date(joinOpensAt)
     const closes = new Date(joinClosesAt)
     if (!(opens.getTime() < closes.getTime())) {
@@ -134,13 +144,29 @@ export async function POST(request: Request) {
       )
     }
 
-    // Force instructor ID for instructor role
-    const finalInstructor = user.role === 'instructor' ? user._id.toString() : (instructor || user._id.toString())
+    // Instructors always create batches for themselves. Admins pick one or
+    // more instructors (the first is the main one).
+    let teamIds: string[]
+    if (user.role === 'instructor') {
+      teamIds = [user._id.toString()]
+    } else {
+      const parsed = instructors !== undefined
+        ? parseInstructorIds(instructors)
+        : [instructor || user._id.toString()]
+      if (!parsed) {
+        return NextResponse.json({ error: 'Choose at least one instructor.' }, { status: 400 })
+      }
+      if ((await User.countDocuments({ _id: { $in: parsed } })) !== parsed.length) {
+        return NextResponse.json({ error: 'One of the chosen instructors no longer exists.' }, { status: 400 })
+      }
+      teamIds = parsed
+    }
 
     const newBatch = new Batch({
       name,
       course,
-      instructor: finalInstructor,
+      instructor: teamIds[0],
+      instructors: teamIds,
       startDate: parseBdDate(startDate),
       endDate: durationMonths ? addCalendarMonths(parseBdDate(startDate), durationMonths) : parseBdDate(endDate),
       firstClassAt: firstClassAt ? parseBdDate(firstClassAt) : undefined,

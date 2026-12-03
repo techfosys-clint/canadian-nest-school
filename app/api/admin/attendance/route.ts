@@ -5,6 +5,7 @@ import { Batch } from '@/lib/db/models/Batch'
 import { User } from '@/lib/db/models/User'
 import { verifyToken } from '@/lib/auth/auth'
 import { cookies } from 'next/headers'
+import { isBatchInstructor } from '@/lib/batches/instructors'
 
 export async function GET(request: Request) {
   try {
@@ -41,7 +42,7 @@ export async function GET(request: Request) {
     }
 
     // Instructors can only view attendance for their own batches
-    if (user.role === 'instructor' && batch.instructor.toString() !== user._id.toString()) {
+    if (user.role === 'instructor' && !isBatchInstructor(batch, user._id)) {
       return NextResponse.json({ error: 'Forbidden: You can only view attendance for your own batches.' }, { status: 403 })
     }
 
@@ -102,7 +103,7 @@ export async function POST(request: Request) {
     }
 
     // Instructors can only submit attendance for their own batches
-    if (user.role === 'instructor' && batch.instructor.toString() !== user._id.toString()) {
+    if (user.role === 'instructor' && !isBatchInstructor(batch, user._id)) {
       return NextResponse.json({ error: 'Forbidden: You can only manage attendance for your own batches.' }, { status: 403 })
     }
 

@@ -97,8 +97,8 @@ export default function BlogsPageClient({
       {/* ── SECTION 1: HERO HEADER WITH CENTERED SEARCH BAR & THEME BG ── */}
       <section className='w-full bg-[#f8fafc] border-b border-zinc-200/80 py-16 relative overflow-hidden'>
         {/* Soft atmospheric ambient blurs */}
-        <div className='absolute top-0 left-1/4 w-[400px] h-[400px] bg-[#E61C24]/5 rounded-full blur-[120px] pointer-events-none' />
-        <div className='absolute bottom-0 right-1/4 w-[350px] h-[350px] bg-sky-500/5 rounded-full blur-[110px] pointer-events-none' />
+        <div className='absolute top-0 left-1/4 w-100 h-100 bg-[#E61C24]/5 rounded-full blur-[120px] pointer-events-none' />
+        <div className='absolute bottom-0 right-1/4 w-87.5 h-87.5 bg-sky-500/5 rounded-full blur-[110px] pointer-events-none' />
 
         <motion.div
           variants={staggerContainer}

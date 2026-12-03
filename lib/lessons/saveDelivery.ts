@@ -36,7 +36,16 @@ type DeliveryInput = {
   liveDate?: string
   liveUrl?: string
   autoGenerateZoom?: boolean
+  /**
+   * Position in the batch's (or the course's default) lesson list, chosen by
+   * an admin. Empty means: keep the current number, or give a new lesson the
+   * next free one.
+   */
+  order?: number | string | null
 }
+
+/** Highest lesson number an admin can type. */
+export const MAX_LESSON_ORDER = 9999
 
 export async function saveDeliveryFields(
   course: string,
@@ -53,6 +62,11 @@ export async function saveDeliveryFields(
   if (!['recorded', 'live', 'quiz', 'assignment'].includes(lessonType) ||
       !Number.isInteger(duration) || duration < 1) {
     throw new LessonDeliveryError('Select a lesson format and enter a positive duration in minutes.')
+  }
+  const hasChosenOrder = body.order !== undefined && body.order !== null && body.order !== ''
+  const chosenOrder = Number(body.order)
+  if (hasChosenOrder && (!Number.isInteger(chosenOrder) || chosenOrder < 1 || chosenOrder > MAX_LESSON_ORDER)) {
+    throw new LessonDeliveryError(`Lecture order must be a whole number from 1 to ${MAX_LESSON_ORDER}.`)
   }
   const livePlatform = lessonType === 'live' ? body.livePlatform ?? previous?.livePlatform ?? 'zoom' : undefined
   if (livePlatform && !['zoom', 'meet', 'teams', 'other'].includes(livePlatform)) {
@@ -87,6 +101,8 @@ export async function saveDeliveryFields(
     autoGenerateZoom,
     reminderSent: Boolean(previous?.reminderSent && previous.liveUrl === liveUrl &&
       previous.liveDate?.getTime() === liveDate?.getTime()),
-    order: previous?.order ?? await allocateLessonOrder(course, batch ?? undefined),
+    order: hasChosenOrder
+      ? chosenOrder
+      : previous?.order ?? await allocateLessonOrder(course, batch ?? undefined),
   }
 }

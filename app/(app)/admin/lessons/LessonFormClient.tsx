@@ -309,6 +309,7 @@ export default function LessonFormClient({
         liveUrl: lessonType === 'live' ? liveUrl : undefined,
         liveDate: lessonType === 'live' ? liveDate : undefined,
         duration,
+        order: order === '' ? undefined : order,
         isPreviewable,
         autoGenerateZoom:
           lessonType === 'live' && livePlatform === 'zoom'
@@ -744,25 +745,25 @@ export default function LessonFormClient({
                 />
               </div>
 
-              {/* Course-wide serial — auto-tracked, locked */}
+              {/* Position in the batch's lesson list — filled in automatically, editable */}
               <div className='flex flex-col gap-2'>
-                <div className='flex items-center justify-between'>
-                  <label className='text-base font-bold text-slate-600'>
-                    Lecture Order in Batch
-                  </label>
-                  <span className='text-base font-bold px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-500 select-none'>
-                    Auto-assigned
-                  </span>
-                </div>
+                <label htmlFor='lesson-order' className='text-base font-bold text-slate-600'>
+                  Lecture Order in Batch
+                </label>
                 <input
+                  id='lesson-order'
                   type='number'
+                  min={1}
+                  max={9999}
+                  step={1}
                   value={order}
-                  placeholder="Assigned on save"
-                  readOnly
-                  className='bg-slate-200/60 border border-slate-200 text-slate-500 rounded-lg p-3 text-base font-semibold outline-none w-full cursor-not-allowed'
+                  placeholder='Next number, assigned on save'
+                  onChange={(e) => setOrder(e.target.value === '' ? '' : Number(e.target.value))}
+                  className='bg-slate-100 border border-slate-200 focus:border-[#E61C24]/80 focus:ring-1 focus:ring-[#E61C24]/80 text-slate-800 rounded-lg p-3 text-base font-semibold outline-none w-full transition-colors'
                 />
                 <p className='text-base text-slate-500 font-semibold mt-1'>
-                  Assigned automatically when you save these settings.
+                  Students see lessons in this order (1 comes first). Leave it empty to put a new
+                  lesson at the end. Lessons with the same number appear next to each other.
                 </p>
               </div>
 

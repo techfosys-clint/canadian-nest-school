@@ -48,3 +48,28 @@ describe('saving batch Zoom delivery', () => {
       .rejects.toThrow('Could not generate the Zoom meeting')
   })
 })
+
+describe('lecture order', () => {
+  const recorded = { lessonType: 'recorded' as const, duration: 30, order: 7 }
+
+  it('saves the number an admin chose, e.g. moving a welcome lesson to the top', async () => {
+    const delivery = await saveDeliveryFields('course', batch, 'Welcome', { order: 1 }, recorded)
+    expect(delivery.order).toBe(1)
+  })
+
+  it('keeps the current number when the field is left empty', async () => {
+    expect((await saveDeliveryFields('course', batch, 'Welcome', { order: '' }, recorded)).order).toBe(7)
+    expect((await saveDeliveryFields('course', batch, 'Welcome', {}, recorded)).order).toBe(7)
+  })
+
+  it('accepts a number typed as text', async () => {
+    expect((await saveDeliveryFields('course', batch, 'Welcome', { order: '3' }, recorded)).order).toBe(3)
+  })
+
+  it('refuses zero, negative, decimal or huge numbers', async () => {
+    for (const order of [0, -2, 1.5, 10000, 'abc']) {
+      await expect(saveDeliveryFields('course', batch, 'Welcome', { order }, recorded))
+        .rejects.toThrow('Lecture order must be a whole number from 1 to 9999.')
+    }
+  })
+})

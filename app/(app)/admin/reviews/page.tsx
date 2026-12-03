@@ -89,13 +89,16 @@ export default async function ReviewsPage() {
     const teacherReviews = teacherMap.get(`${studentId}:${courseId}`) || []
     const expectedInstructorIds = courseInstructorIds.get(courseId) || []
 
+    const addedByAdmin = Boolean(r.addedByAdmin)
     const jointStatus = computeJointPackStatus({
       courseStatus: r.status,
       teacherReviews,
       expectedInstructorIds,
+      addedByAdmin,
     })
 
     const teachersIncomplete =
+      !addedByAdmin &&
       expectedInstructorIds.length > 0 &&
       (teacherReviews.length < expectedInstructorIds.length ||
         expectedInstructorIds.some(
@@ -105,6 +108,7 @@ export default async function ReviewsPage() {
     return {
       id: r._id.toString(),
       jointStatus,
+      addedByAdmin,
       expectedInstructorCount: expectedInstructorIds.length,
       teachersIncomplete,
       courseReview: {

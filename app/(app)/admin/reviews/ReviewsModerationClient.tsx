@@ -9,9 +9,11 @@ import {
   FiPlus,
   FiSearch,
   FiStar,
+  FiTrash2,
   FiUser,
   FiX,
 } from 'react-icons/fi'
+import Swal from 'sweetalert2'
 import { formatBdDate } from '@/lib/bdTime'
 
 interface CourseReviewItem {
@@ -37,6 +39,8 @@ interface ReviewPack {
   courseReview: CourseReviewItem
   teacherReviews: TeacherReviewSnippet[]
   jointStatus: 'pending' | 'approved' | 'rejected'
+  /** Written by an admin in the panel — no teacher reviews to wait for. */
+  addedByAdmin?: boolean
   expectedInstructorCount?: number
   teachersIncomplete?: boolean
 }
@@ -168,6 +172,39 @@ export default function ReviewsModerationClient({
     }
   }
 
+  async function deletePack(pack: ReviewPack) {
+    const confirm = await Swal.fire({
+      icon: 'warning',
+      title: 'Delete this review permanently?',
+      html: `The course review by <strong>${(pack.courseReview.student?.name || 'this student').replace(/[<>&"]/g, '')}</strong>${pack.teacherReviews.length ? ` and their ${pack.teacherReviews.length} teacher review${pack.teacherReviews.length === 1 ? '' : 's'}` : ''} will be deleted. This cannot be undone.`,
+      showCancelButton: true,
+      confirmButtonText: 'Delete permanently',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#E61C24',
+      focusCancel: true,
+    })
+    if (!confirm.isConfirmed) return
+
+    setUpdating(pack.id)
+    setSuccessMsg(null)
+    setErrorMsg(null)
+    try {
+      const res = await fetch(`/api/admin/reviews/packs?reviewId=${encodeURIComponent(pack.id)}`, {
+        method: 'DELETE',
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Could not delete the review.')
+      setPacks((prev) => prev.filter((p) => p.id !== pack.id))
+      setSuccessMsg('Review deleted permanently.')
+      setTimeout(() => setSuccessMsg(null), 4000)
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not delete the review.')
+      setTimeout(() => setErrorMsg(null), 5000)
+    } finally {
+      setUpdating(null)
+    }
+  }
+
   return (
     <div className="px-6 py-8 space-y-6 container mx-auto">
       {successMsg && (
@@ -291,6 +328,11 @@ export default function ReviewsModerationClient({
                       <Icon className="h-4 w-4" />
                       {conf.label}
                     </span>
+                    {pack.addedByAdmin && (
+                      <span className="inline-flex items-center px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-base font-semibold text-slate-600">
+                        Added by admin
+                      </span>
+                    )}
                     <span className="inline-flex items-center gap-1.5 text-base font-semibold text-slate-400">
                       <FiCalendar className="h-4 w-4" />
                       {formatBdDate(pack.courseReview.createdAt)}
@@ -313,7 +355,9 @@ export default function ReviewsModerationClient({
                     </p>
                     {pack.teacherReviews.length === 0 ? (
                       <p className="text-base font-semibold text-slate-400">
-                        No teacher reviews submitted yet for this pack.
+                        {pack.addedByAdmin
+                          ? 'Not needed: this review was added by an admin.'
+                          : 'No teacher reviews submitted yet for this pack.'}
                       </p>
                     ) : (
                       <ul className="space-y-4">
@@ -376,6 +420,17 @@ export default function ReviewsModerationClient({
                       <FiX className="h-4.5 w-4.5" />
                       {isUpdating ? 'Updating...' : 'Reject All'}
                     </button>
+                    {pack.jointStatus === 'rejected' && (
+                      <button
+                        type="button"
+                        onClick={() => deletePack(pack)}
+                        disabled={isUpdating}
+                        className="px-4 py-2.5 rounded-lg bg-white border border-rose-300 text-rose-700 hover:bg-rose-600 hover:border-rose-600 hover:text-white font-bold text-base transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                      >
+                        <FiTrash2 className="h-4.5 w-4.5" />
+                        Delete permanently
+                      </button>
+                    )}
                   </div>
                 </div>
               </article>

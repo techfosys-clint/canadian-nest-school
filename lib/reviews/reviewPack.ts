@@ -98,13 +98,22 @@ export function canDownloadCertificate(
   return courseStatus !== 'idle' && teacherStatus !== 'idle'
 }
 
-/** Joint admin-pack status — never "approved" while teacher reviews are still missing */
+/**
+ * Joint admin-pack status — never "approved" while teacher reviews are still
+ * missing, except for reviews an admin added in the panel: those have no
+ * teacher reviews to wait for, so their own status is the pack status.
+ */
 export function computeJointPackStatus(args: {
   courseStatus: string
   teacherReviews: Array<{ status: string; instructor?: unknown }>
   expectedInstructorIds: string[]
+  addedByAdmin?: boolean
 }): 'pending' | 'approved' | 'rejected' {
   const { courseStatus, teacherReviews, expectedInstructorIds } = args
+
+  if (args.addedByAdmin) {
+    return courseStatus === 'approved' || courseStatus === 'rejected' ? courseStatus : 'pending'
+  }
 
   if (courseStatus === 'rejected') {
     return 'rejected'
@@ -456,4 +465,27 @@ export async function syncCertificateRequestWithReviewGate(
     status: nextStatus,
     progress,
   })
+}
+
+/**
+ * Permanently deletes a review pack: the course review and the same
+ * student's teacher reviews for that course. Cannot be undone.
+ */
+export async function deleteReviewPack(courseReviewId: string) {
+  const courseReview = await Review.findById(courseReviewId)
+  if (!courseReview) {
+    const error = new Error('Review not found.')
+    ;(error as Error & { status: number }).status = 404
+    throw error
+  }
+
+  const studentId = courseReview.student.toString()
+  const courseId = courseReview.course.toString()
+
+  const [, teacherResult] = await Promise.all([
+    Review.deleteOne({ _id: courseReview._id }),
+    InstructorReview.deleteMany({ student: studentId, course: courseId }),
+  ])
+
+  return { courseId, teacherReviewsDeleted: teacherResult.deletedCount ?? 0 }
 }

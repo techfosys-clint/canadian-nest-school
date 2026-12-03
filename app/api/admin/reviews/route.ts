@@ -55,6 +55,7 @@ export async function POST(request: Request) {
       rating: String(rating) as '1' | '2' | '3' | '4' | '5',
       comment: comment.trim(),
       status: status || 'approved',
+      addedByAdmin: true,
     })
 
     return NextResponse.json({

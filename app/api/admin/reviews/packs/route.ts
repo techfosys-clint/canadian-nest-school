@@ -7,9 +7,11 @@ import { Review } from '@/lib/db/models/Review'
 import { revalidatePath } from 'next/cache'
 import {
   computeJointPackStatus,
+  deleteReviewPack,
   getCourseInstructorIds,
   moderateReviewPack,
 } from '@/lib/reviews/reviewPack'
+import mongoose from 'mongoose'
 import '@/lib/db/models/Student'
 import '@/lib/db/models/User'
 
@@ -85,17 +87,21 @@ export async function GET() {
       const teacherReviews = teacherMap.get(`${studentId}:${courseId}`) || []
       const expectedInstructorIds = courseInstructorIds.get(courseId) || []
 
+      const addedByAdmin = Boolean(r.addedByAdmin)
       const jointStatus = computeJointPackStatus({
         courseStatus: r.status,
         teacherReviews,
         expectedInstructorIds,
+        addedByAdmin,
       })
 
       return {
         id: r._id.toString(),
         jointStatus,
+        addedByAdmin,
         expectedInstructorCount: expectedInstructorIds.length,
         teachersIncomplete:
+          !addedByAdmin &&
           expectedInstructorIds.length > 0 &&
           jointStatus !== 'approved' &&
           !teacherReviews.some((t: any) => t.status === 'rejected') &&
@@ -178,6 +184,51 @@ export async function POST(request: Request) {
     console.error('POST /api/admin/reviews/packs error:', error)
     return NextResponse.json(
       { error: error.message || 'Failed to moderate review pack.' },
+      { status: error?.status || 500 },
+    )
+  }
+}
+
+/**
+ * Admin/staff: permanently delete a review pack (course review + the
+ * student's teacher reviews for that course).
+ * DELETE /api/admin/reviews/packs?reviewId=…
+ */
+export async function DELETE(request: Request) {
+  try {
+    await connectToDatabase()
+
+    const user = await getAuthorizedUser(['admin', 'staff'], 'reviews')
+    if (!user) {
+      return NextResponse.json({ error: 'Forbidden: Insufficient permissions.' }, { status: 403 })
+    }
+
+    const reviewId = new URL(request.url).searchParams.get('reviewId') || ''
+    if (!mongoose.isValidObjectId(reviewId)) {
+      return NextResponse.json({ error: 'A valid reviewId is required.' }, { status: 400 })
+    }
+
+    const { courseId, teacherReviewsDeleted } = await deleteReviewPack(reviewId)
+
+    const course = await Course.findById(courseId).select('slug').lean<{ slug?: string } | null>()
+    try {
+      revalidatePath('/')
+      revalidatePath('/courses')
+      revalidatePath('/instructors')
+      if (course?.slug) revalidatePath(`/courses/${course.slug}`)
+    } catch (cacheError) {
+      console.error('Failed to revalidate paths after deleting reviews:', cacheError)
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'Review deleted permanently.',
+      teacherReviewsDeleted,
+    })
+  } catch (error: any) {
+    console.error('DELETE /api/admin/reviews/packs error:', error)
+    return NextResponse.json(
+      { error: error.message || 'Failed to delete review.' },
       { status: error?.status || 500 },
     )
   }

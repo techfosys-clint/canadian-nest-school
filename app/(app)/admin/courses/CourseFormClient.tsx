@@ -8,11 +8,10 @@ import AdminDateField from '@/components/admin/AdminDateField';
 import BatchDetailsEditor from '@/components/admin/BatchDetailsEditor';
 import InstructorMultiSelect from '@/components/admin/InstructorMultiSelect';
 import AdminDateTimeField from '@/components/admin/AdminDateTimeField';
-import AutoSaveDateTimeField from '@/components/admin/AutoSaveDateTimeField';
 import type { MediaItem } from '@/components/MediaPickerModal';
 import MediaPickerModal from '@/components/MediaPickerModal';
 import RichTextEditor from '@/components/RichTextEditor';
-import { formatBdDate, parseBdDate, parseBdDateEndOfDay, toBdInputValue } from '@/lib/bdTime';
+import { formatBdDate, parseBdDate, parseBdDateEndOfDay } from '@/lib/bdTime';
 import { parseJsonResponse } from '@/lib/safeJson';
 import {
   addDays,
@@ -634,31 +633,6 @@ export default function CourseFormClient({
       Swal.fire({
         icon: 'error',
         title: 'Failed to Delete Batch',
-        text: err.message,
-        background: '#ffffff',
-        color: '#1a1a1a',
-      });
-    }
-  };
-
-  const handleUpdateBatchField = async (
-    batchId: string,
-    field: 'maxStudents' | 'status' | 'classSchedule' | 'orientationDate' | 'firstClassAt',
-    value: any,
-  ) => {
-    try {
-      const res = await fetch(`/api/admin/batches/${batchId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ [field]: value }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to update batch.');
-      fetchBatches();
-    } catch (err: any) {
-      Swal.fire({
-        icon: 'error',
-        title: 'Update Failed',
         text: err.message,
         background: '#ffffff',
         color: '#1a1a1a',
@@ -2516,77 +2490,12 @@ export default function CourseFormClient({
                               )}
 
                               <BatchDetailsEditor
-                                key={[batch._id, batch.name, batch.instructor?._id, ...(batch.instructors || []).map((person) => person._id), batch.startDate, batch.endDate, batch.joinOpensAt, batch.joinClosesAt].join('|')}
+                                key={[batch._id, batch.name, batch.instructor?._id, ...(batch.instructors || []).map((person) => person._id), batch.startDate, batch.endDate, batch.joinOpensAt, batch.joinClosesAt, batch.classSchedule, batch.firstClassAt, batch.orientationDate, batch.maxStudents, batch.status].join('|')}
                                 batch={batch}
                                 instructors={instructorsOptions}
                                 user={user}
                                 onSaved={fetchBatches}
                               />
-
-                              <div className='grid gap-4 sm:grid-cols-2'>
-                                <label className='grid gap-1 font-semibold'>
-                                  Class days and time
-                                  <input className='rounded-lg border border-slate-200 p-2' defaultValue={batch.classSchedule}
-                                    onBlur={event => {
-                                      if (event.target.value !== (batch.classSchedule ?? '')) {
-                                        handleUpdateBatchField(batch._id, 'classSchedule', event.target.value);
-                                      }
-                                    }} />
-                                </label>
-                                <div className='grid gap-1 font-semibold'>
-                                  First class (Dhaka time)
-                                  <AutoSaveDateTimeField
-                                    initialValue={batch.firstClassAt ? toBdInputValue(batch.firstClassAt) : ''}
-                                    onSave={value => handleUpdateBatchField(batch._id, 'firstClassAt', value)} />
-                                </div>
-                                <div className='grid gap-1 font-semibold'>
-                                  Orientation (Dhaka time)
-                                  <AutoSaveDateTimeField
-                                    initialValue={batch.orientationDate ? toBdInputValue(batch.orientationDate) : ''}
-                                    onSave={value => handleUpdateBatchField(batch._id, 'orientationDate', value)} />
-                                </div>
-                              </div>
-                              {/* Capacity & status controls */}
-                              <div className='grid grid-cols-1 sm:grid-cols-3 gap-4'>
-                                <div className='flex flex-col gap-1.5'>
-                                  <label className='text-sm font-bold text-slate-600'>
-                                    Max Students (0 = unlimited)
-                                  </label>
-                                  <input
-                                    type='number'
-                                    min={0}
-                                    defaultValue={batch.maxStudents}
-                                    onBlur={(e) =>
-                                      handleUpdateBatchField(
-                                        batch._id,
-                                        'maxStudents',
-                                        Number(e.target.value) || 0,
-                                      )
-                                    }
-                                    className='bg-white border border-slate-200 rounded-lg p-2.5 text-base font-semibold outline-none w-full'
-                                  />
-                                </div>
-                                <div className='flex flex-col gap-1.5'>
-                                  <label className='text-sm font-bold text-slate-600'>
-                                    Status
-                                  </label>
-                                  <select
-                                    defaultValue={batch.status}
-                                    onChange={(e) =>
-                                      handleUpdateBatchField(
-                                        batch._id,
-                                        'status',
-                                        e.target.value,
-                                      )
-                                    }
-                                    className='bg-white border border-slate-200 rounded-lg p-2.5 text-base font-semibold outline-none w-full cursor-pointer'
-                                  >
-                                    <option value='upcoming'>Upcoming</option>
-                                    <option value='active'>Active</option>
-                                    <option value='completed'>Completed</option>
-                                  </select>
-                                </div>
-                              </div>
 
                               <div className='space-y-3'>
                                 <div className='flex items-center justify-between gap-3'>

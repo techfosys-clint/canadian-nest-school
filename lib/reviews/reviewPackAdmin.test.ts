@@ -39,10 +39,25 @@ describe('admin-added reviews', () => {
     })).toBe('pending')
   })
 
-  it('student reviews still wait for every teacher review', () => {
+  it('student reviews are approved without waiting for missing teacher reviews', () => {
     expect(computeJointPackStatus({
       courseStatus: 'approved', teacherReviews: [], expectedInstructorIds: teachers,
+    })).toBe('approved')
+  })
+
+  it('a written teacher review still counts: pending holds the pack, rejected rejects it', () => {
+    expect(computeJointPackStatus({
+      courseStatus: 'approved', teacherReviews: [{ instructor: 'teacher-1', status: 'pending' }], expectedInstructorIds: teachers,
     })).toBe('pending')
+    expect(computeJointPackStatus({
+      courseStatus: 'approved', teacherReviews: [{ instructor: 'teacher-1', status: 'rejected' }], expectedInstructorIds: teachers,
+    })).toBe('rejected')
+  })
+
+  it('ignores reviews of teachers no longer on the course', () => {
+    expect(computeJointPackStatus({
+      courseStatus: 'approved', teacherReviews: [{ instructor: 'old-teacher', status: 'pending' }], expectedInstructorIds: teachers,
+    })).toBe('approved')
   })
 })
 

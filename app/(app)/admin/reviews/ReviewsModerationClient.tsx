@@ -159,7 +159,7 @@ export default function ReviewsModerationClient({
 
       setSuccessMsg(
         newStatus === 'approved'
-          ? 'Course and teacher reviews approved together. Student certificate unlocked.'
+          ? 'Reviews approved.'
           : 'Course and teacher reviews rejected together.',
       )
       setTimeout(() => setSuccessMsg(null), 4000)
@@ -382,30 +382,25 @@ export default function ReviewsModerationClient({
                   </div>
                 </div>
 
-                <div className="px-6 py-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white">
-                  <div className="space-y-1">
+                <div className="px-6 py-4 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-white">
+                  <div className="space-y-1 min-w-0 lg:flex-1">
                     <p className="text-base font-semibold text-slate-500">
                       One click updates the course review and all teacher reviews for this
                       submission.
                     </p>
                     {pack.teachersIncomplete && (
-                      <p className="text-base font-semibold text-amber-600">
-                        Waiting for teacher reviews (
-                        {pack.teacherReviews.length}/
-                        {pack.expectedInstructorCount || 0} submitted). Approve unlocks after
-                        the student finishes rating every assigned teacher.
+                      <p className="text-base font-semibold text-slate-500">
+                        Teacher reviews: {pack.teacherReviews.length}/
+                        {pack.expectedInstructorCount || 0} written. Teacher reviews are
+                        optional — you can approve now.
                       </p>
                     )}
                   </div>
-                  <div className="inline-flex gap-2 flex-wrap">
+                  <div className="flex flex-wrap gap-2 lg:flex-nowrap lg:shrink-0">
                     <button
                       type="button"
                       onClick={() => moderatePack(pack.id, 'approved')}
-                      disabled={
-                        isUpdating ||
-                        pack.jointStatus === 'approved' ||
-                        !!pack.teachersIncomplete
-                      }
+                      disabled={isUpdating || pack.jointStatus === 'approved'}
                       className="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-base transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 border-none"
                     >
                       <FiCheck className="h-4.5 w-4.5" />

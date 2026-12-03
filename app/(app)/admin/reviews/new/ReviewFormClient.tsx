@@ -16,6 +16,31 @@ import {
 interface CourseOption {
   id: string;
   title: string;
+  /** Teachers of the course, in the order reviews are expected for them. */
+  teachers: { id: string; name: string }[];
+}
+
+type TeacherReviewDraft = { rating: number; comment: string };
+
+/** Five clickable stars (used for each teacher). */
+function StarPicker({ value, onChange, label }: { value: number; onChange: (stars: number) => void; label: string }) {
+  return (
+    <div className='flex items-center gap-1' role='radiogroup' aria-label={label}>
+      {[1, 2, 3, 4, 5].map((star) => (
+        <button
+          key={star}
+          type='button'
+          role='radio'
+          aria-checked={star === value}
+          aria-label={`${star} star${star === 1 ? '' : 's'}`}
+          onClick={() => onChange(star)}
+          className='p-1 cursor-pointer'
+        >
+          <FiStar className={`h-6 w-6 ${star <= value ? 'text-amber-400 fill-amber-400' : 'text-slate-400'}`} />
+        </button>
+      ))}
+    </div>
+  );
 }
 
 interface StudentOption {
@@ -41,6 +66,12 @@ export default function ReviewFormClient({
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [status, setStatus] = useState<'approved' | 'pending'>('approved');
+  // Optional teacher reviews for the chosen course, keyed by teacher id.
+  const [teacherReviews, setTeacherReviews] = useState<Record<string, TeacherReviewDraft>>({});
+  const selectedCourse = courses.find((c) => c.id === courseId);
+  const teacherDraft = (id: string) => teacherReviews[id] ?? { rating: 5, comment: '' };
+  const updateTeacherDraft = (id: string, change: Partial<TeacherReviewDraft>) =>
+    setTeacherReviews((current) => ({ ...current, [id]: { ...teacherDraft(id), ...change } }));
 
   // Student states: either select existing or create a custom one
   const [isCustomStudent, setIsCustomStudent] = useState(false);
@@ -128,6 +159,11 @@ export default function ReviewFormClient({
       studentName: isCustomStudent ? customStudentName.trim() : '',
       studentEmail: isCustomStudent ? customStudentEmail.trim() : '',
       studentProfilePic: isCustomStudent ? studentProfilePicId : '',
+      // Only teachers with a written comment get a review.
+      teacherReviews: (selectedCourse?.teachers ?? [])
+        .map((teacher) => ({ instructor: teacher.id, ...teacherDraft(teacher.id) }))
+        .filter((teacher) => teacher.comment.trim())
+        .map((teacher) => ({ ...teacher, comment: teacher.comment.trim() })),
     };
 
     try {
@@ -207,7 +243,10 @@ export default function ReviewFormClient({
               <select
                 required
                 value={courseId}
-                onChange={(e) => setCourseId(e.target.value)}
+                onChange={(e) => {
+                  setCourseId(e.target.value);
+                  setTeacherReviews({});
+                }}
                 className='bg-slate-50 border border-slate-200 text-slate-800 rounded-lg p-3.5 text-base font-semibold outline-none w-full transition-all focus:ring-2 focus:ring-[#E61C24]/40 cursor-pointer shadow-sm'
               >
                 <option value=''>-- Select Target Course --</option>
@@ -402,6 +441,41 @@ export default function ReviewFormClient({
                 className='bg-slate-100 border-none focus:ring-2 focus:ring-[#E61C24]/40 text-slate-800 rounded-lg p-4 text-base font-semibold outline-none w-full transition-all resize-none shadow-sm'
               />
             </div>
+
+            {/* Optional teacher reviews for the chosen course */}
+            {selectedCourse && selectedCourse.teachers.length > 0 && (
+              <div className='space-y-4 border-t border-slate-200/60 pt-6'>
+                <div>
+                  <h3 className='text-lg font-bold text-slate-800'>Teacher Reviews (optional)</h3>
+                  <p className='text-base text-slate-500'>
+                    Rate the teachers of this course too, if you like. Leave a comment empty to skip that teacher.
+                  </p>
+                </div>
+                {selectedCourse.teachers.map((teacher) => {
+                  const draft = teacherDraft(teacher.id);
+                  return (
+                    <div key={teacher.id} className='space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4'>
+                      <div className='flex flex-wrap items-center justify-between gap-2'>
+                        <p className='text-base font-bold text-slate-700'>{teacher.name}</p>
+                        <StarPicker
+                          value={draft.rating}
+                          onChange={(stars) => updateTeacherDraft(teacher.id, { rating: stars })}
+                          label={`Rating for ${teacher.name}`}
+                        />
+                      </div>
+                      <textarea
+                        rows={3}
+                        value={draft.comment}
+                        onChange={(e) => updateTeacherDraft(teacher.id, { comment: e.target.value })}
+                        placeholder={`What did the student think of ${teacher.name}?`}
+                        aria-label={`Review for ${teacher.name}`}
+                        className='w-full resize-none rounded-lg border border-slate-200 bg-white p-3 text-base font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-[#E61C24]/40'
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
 

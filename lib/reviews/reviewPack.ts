@@ -99,42 +99,34 @@ export function canDownloadCertificate(
 }
 
 /**
- * Joint admin-pack status — never "approved" while teacher reviews are still
- * missing, except for reviews an admin added in the panel: those have no
- * teacher reviews to wait for, so their own status is the pack status.
+ * Joint admin-pack status. Teacher reviews are optional for moderation: a
+ * pack is approved once its course review and every teacher review that was
+ * actually written are approved. Missing teacher reviews never hold it back.
+ * (Students still need to rate their teachers before downloading a
+ * certificate — see canDownloadCertificate.)
  */
 export function computeJointPackStatus(args: {
   courseStatus: string
   teacherReviews: Array<{ status: string; instructor?: unknown }>
   expectedInstructorIds: string[]
+  /** Kept for callers; admin-added packs follow the same rule. */
   addedByAdmin?: boolean
 }): 'pending' | 'approved' | 'rejected' {
   const { courseStatus, teacherReviews, expectedInstructorIds } = args
-
-  if (args.addedByAdmin) {
-    return courseStatus === 'approved' || courseStatus === 'rejected' ? courseStatus : 'pending'
-  }
 
   if (courseStatus === 'rejected') {
     return 'rejected'
   }
 
+  // Ignore reviews of teachers no longer assigned to the course.
   const expectedSet = new Set(expectedInstructorIds)
-  const relevantRejected = teacherReviews.some(
-    (t) => t.status === 'rejected' && expectedSet.has(toId(t.instructor)),
-  )
-  if (relevantRejected) {
+  const relevant = teacherReviews.filter((t) => expectedSet.has(toId(t.instructor)))
+
+  if (relevant.some((t) => t.status === 'rejected')) {
     return 'rejected'
   }
 
-  const teacherGate = deriveTeacherReviewStatus(
-    expectedInstructorIds,
-    teacherReviews,
-  )
-  const teachersComplete =
-    expectedInstructorIds.length === 0 || teacherGate === 'approved'
-
-  if (courseStatus === 'approved' && teachersComplete) {
+  if (courseStatus === 'approved' && relevant.every((t) => t.status === 'approved')) {
     return 'approved'
   }
 

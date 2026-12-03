@@ -7,6 +7,7 @@ import { Student } from '@/lib/db/models/Student'
 import { User } from '@/lib/db/models/User'
 import { verifyToken } from '@/lib/auth/auth'
 import ReviewFormClient from './ReviewFormClient'
+import { getCourseInstructorIds } from '@/lib/reviews/reviewPack'
 
 export const metadata = {
   title: 'Add Review - Canadian Nest School Admin',
@@ -38,15 +39,28 @@ export default async function NewReviewPage() {
 
   // 2. Fetch dependencies
   const [coursesDocs, studentsDocs] = await Promise.all([
-    Course.find().select('title').lean(),
+    Course.find()
+      .select('title instructor instructors')
+      .populate('instructor', 'name')
+      .populate('instructors', 'name')
+      .lean(),
     Student.find({ status: 'active' }).select('name email').lean(),
   ])
 
   // 3. Serialize options for client component
-  const courses = coursesDocs.map((c: any) => ({
-    id: c._id.toString(),
-    title: c.title,
-  }))
+  const courses = coursesDocs.map((c: any) => {
+    // Same teacher list (and order) the moderation page expects reviews for.
+    const names = new Map<string, string>(
+      [c.instructor, ...(c.instructors || [])]
+        .filter((person: any) => person && typeof person === 'object' && person._id)
+        .map((person: any) => [person._id.toString(), person.name || 'Teacher']),
+    )
+    return {
+      id: c._id.toString(),
+      title: c.title,
+      teachers: getCourseInstructorIds(c).map((id) => ({ id, name: names.get(id) || 'Teacher' })),
+    }
+  })
 
   const students = studentsDocs.map((s: any) => ({
     id: s._id.toString(),

@@ -102,11 +102,12 @@ export default function LessonFormClient({
   const [courseId, setCourseId] = useState(defaultCourseId);
   const [title, setTitle] = useState(initialData?.title || '');
   const [slug, setSlug] = useState(initialData?.slug || '');
+  // ?module=… comes from "Add lesson" inside a module on the course page.
+  const moduleFromLink = !initialData ? searchParams.get('module') : null;
   const [moduleName, setModuleName] = useState(
-    initialData?.moduleName || 'General Module',
+    initialData?.moduleName || moduleFromLink || 'General Module',
   );
   // Course-wide serial — auto-tracked by the server, shown read-only
-  const [order, setOrder] = useState<number | ''>(initialDelivery?.order || '');
   // Position within the module — auto-suggested, editable
   const [moduleOrder, setModuleOrder] = useState<number | ''>(
     initialData?.moduleOrder || '',
@@ -186,10 +187,10 @@ export default function LessonFormClient({
 
           // If editing a lesson, and its current moduleName is not in the course's modules,
           // we append it so it's selectable/visible
-          const initialModName = initialData?.moduleName;
+          const initialModName = initialData?.moduleName ?? moduleFromLink;
           if (initialModName && !courseMods.includes(initialModName)) {
             setExistingModules((prev) => [...prev, initialModName]);
-          } else if (!initialData && courseMods.length > 0) {
+          } else if (!initialData && !moduleFromLink && courseMods.length > 0) {
             // If creating a new lesson, default to the first module of the course
             setModuleName(courseMods[0]);
           }
@@ -198,7 +199,7 @@ export default function LessonFormClient({
         }
       })
       .catch((err) => console.error('Failed to load course modules:', err));
-  }, [courseId, initialData]);
+  }, [courseId, initialData, moduleFromLink]);
 
   React.useEffect(() => {
     if (isEditMode || !courseId) return;
@@ -240,7 +241,6 @@ export default function LessonFormClient({
     setLiveDate(config?.liveDate ? toBdInputValue(config.liveDate) : '');
     setDuration(config?.duration ?? 60);
     setAutoGenerateZoom(config?.autoGenerateZoom ?? false);
-    setOrder(config?.order ?? '');
   };
 
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -309,7 +309,6 @@ export default function LessonFormClient({
         liveUrl: lessonType === 'live' ? liveUrl : undefined,
         liveDate: lessonType === 'live' ? liveDate : undefined,
         duration,
-        order: order === '' ? undefined : order,
         isPreviewable,
         autoGenerateZoom:
           lessonType === 'live' && livePlatform === 'zoom'
@@ -507,9 +506,11 @@ export default function LessonFormClient({
                     onChange={(e) => setModuleOrder(Number(e.target.value))}
                     className='bg-slate-100 border border-slate-200 focus:border-[#E61C24]/80 focus:ring-1 focus:ring-[#E61C24]/80 text-slate-800 rounded-lg p-3 text-base font-semibold outline-none w-full transition-colors'
                   />
-                  <p className='text-sm font-semibold text-slate-400'>
-                    What number this lesson is inside its module (1st lesson of
-                    a module = 1). Auto-counted; change if needed.
+                  <p className='text-base font-semibold text-slate-500'>
+                    This lesson&apos;s place inside its module (1 = first). Students go
+                    through the modules in the order of the Course Modules list, and
+                    through each module in this order. Filled in automatically; change
+                    it to move the lesson.
                   </p>
                 </div>
               </div>
@@ -743,28 +744,6 @@ export default function LessonFormClient({
                   onChange={(e) => setDuration(Number(e.target.value))}
                   className='bg-slate-100 border border-slate-200 focus:border-[#E61C24]/80 focus:ring-1 focus:ring-[#E61C24]/80 text-slate-800 rounded-lg p-3 text-base font-semibold outline-none w-full transition-colors'
                 />
-              </div>
-
-              {/* Position in the batch's lesson list — filled in automatically, editable */}
-              <div className='flex flex-col gap-2'>
-                <label htmlFor='lesson-order' className='text-base font-bold text-slate-600'>
-                  Lecture Order in Batch
-                </label>
-                <input
-                  id='lesson-order'
-                  type='number'
-                  min={1}
-                  max={9999}
-                  step={1}
-                  value={order}
-                  placeholder='Next number, assigned on save'
-                  onChange={(e) => setOrder(e.target.value === '' ? '' : Number(e.target.value))}
-                  className='bg-slate-100 border border-slate-200 focus:border-[#E61C24]/80 focus:ring-1 focus:ring-[#E61C24]/80 text-slate-800 rounded-lg p-3 text-base font-semibold outline-none w-full transition-colors'
-                />
-                <p className='text-base text-slate-500 font-semibold mt-1'>
-                  Students see lessons in this order (1 comes first). Leave it empty to put a new
-                  lesson at the end. Lessons with the same number appear next to each other.
-                </p>
               </div>
 
               <h2 className='text-xl font-bold text-slate-800 border-t border-slate-200 pt-5'>Shared Lesson Content</h2>

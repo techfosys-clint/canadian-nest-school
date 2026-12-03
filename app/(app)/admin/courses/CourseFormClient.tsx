@@ -6,6 +6,7 @@ import { paymentPlanLabels, paymentPlanTypes, type PaymentPlan } from '@/lib/sub
 
 import AdminDateField from '@/components/admin/AdminDateField';
 import BatchDetailsEditor from '@/components/admin/BatchDetailsEditor';
+import { sortByCurriculum } from '@/lib/lessons/sequence';
 import InstructorMultiSelect from '@/components/admin/InstructorMultiSelect';
 import AdminDateTimeField from '@/components/admin/AdminDateTimeField';
 import type { MediaItem } from '@/components/MediaPickerModal';
@@ -239,6 +240,9 @@ export default function CourseFormClient({
     }>
   >(initialData?.courseFaqs || []);
   const [modules, setModules] = useState<string[]>(initialData?.modules || []);
+  // The module list as last saved: lessons can only be added to a module
+  // that exists on the server (new or renamed modules need a save first).
+  const [savedModules, setSavedModules] = useState<string[]>(initialData?.modules || []);
   const [newModuleName, setNewModuleName] = useState('');
   const [editingModuleIndex, setEditingModuleIndex] = useState<number | null>(
     null,
@@ -360,6 +364,11 @@ export default function CourseFormClient({
     order: number;
     lessonType: 'recorded' | 'live' | 'quiz' | 'assignment';
     duration: number;
+    moduleName: string;
+    moduleOrder?: number;
+    isPreviewable: boolean;
+    /** false = this lesson only exists for specific batches. */
+    hasDefaultDelivery: boolean;
     batchId: string | null;
     batchSettings: {
       batch: string;
@@ -386,6 +395,10 @@ export default function CourseFormClient({
                 order: l.order,
                 lessonType: l.lessonType,
                 duration: l.duration,
+                moduleName: l.moduleName || 'General Module',
+                moduleOrder: l.moduleOrder ?? undefined,
+                isPreviewable: Boolean(l.isPreviewable),
+                hasDefaultDelivery: l.hasDefaultDelivery !== false,
                 batchSettings: l.batchSettings ?? [],
                 batchId: l.batch
                   ? l.batch.toString?.() || String(l.batch)
@@ -1151,6 +1164,7 @@ export default function CourseFormClient({
     // Renames were just applied server-side to the underlying lessons —
     // clear the pending list so a later save doesn't try to re-apply them.
     setModuleRenames([]);
+    setSavedModules(modules);
     return newId;
   };
 
@@ -1261,6 +1275,100 @@ export default function CourseFormClient({
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+
+  // ── Lessons grouped by module (shown inside the Course Modules card) ──
+  // A lesson's module is a name; apply renames that are not saved yet so
+  // lessons stay under the module the admin is looking at.
+  const lessonModuleName = (lesson: LessonSummary) =>
+    moduleRenames.find((r) => r.from === lesson.moduleName)?.to ?? lesson.moduleName;
+  const lessonsInModule = (modName: string) =>
+    lessons
+      .filter((lesson) => lessonModuleName(lesson) === modName)
+      .sort((a, b) => (a.moduleOrder ?? a.order) - (b.moduleOrder ?? b.order));
+  const lessonsOutsideModules = lessons.filter(
+    (lesson) => !modules.includes(lessonModuleName(lesson)),
+  );
+
+  const lessonTypeLabel: Record<LessonSummary['lessonType'], string> = {
+    recorded: 'Video',
+    live: 'Live',
+    quiz: 'Quiz',
+    assignment: 'Assignment',
+  };
+
+  const renderLessonRow = (lesson: LessonSummary) => (
+    <li
+      key={lesson.id}
+      className='flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5'
+    >
+      <span className='flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-base font-bold text-slate-500'>
+        {lesson.moduleOrder ?? lesson.order}
+      </span>
+      <div className='min-w-0 flex-1'>
+        <p className='truncate text-base font-semibold text-slate-800'>{lesson.title}</p>
+        <p className='flex flex-wrap items-center gap-x-2 text-base text-slate-500'>
+          {lesson.hasDefaultDelivery ? (
+            <span className='inline-flex items-center gap-1'>
+              {lesson.lessonType === 'live' ? <FiRadio className='h-4 w-4' /> : <FiVideo className='h-4 w-4' />}
+              {lessonTypeLabel[lesson.lessonType] ?? lesson.lessonType} · {lesson.duration} min
+            </span>
+          ) : (
+            <span>Batch-only lesson</span>
+          )}
+          {lesson.isPreviewable && (
+            <span className='rounded-lg bg-emerald-50 px-2 font-semibold text-emerald-700'>Free preview</span>
+          )}
+        </p>
+      </div>
+      <Link
+        href={`/admin/lessons/${lesson.id}/edit`}
+        className='rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-600 transition-colors hover:bg-slate-100'
+        title='Edit lesson'
+        aria-label={`Edit ${lesson.title}`}
+      >
+        <FiEdit2 className='h-4 w-4' />
+      </Link>
+    </li>
+  );
+
+  const addLessonToModule = (modName: string) => {
+    if (!savedCourseId || !savedModules.includes(modName)) {
+      Swal.fire({
+        icon: 'info',
+        title: 'Save the course first',
+        text: 'This module is new or renamed. Save the course, then add lessons to it.',
+        background: '#ffffff',
+        color: '#1a1a1a',
+      });
+      return;
+    }
+    const params = new URLSearchParams({ courseId: savedCourseId, module: modName });
+    router.push(`/admin/lessons/new?${params.toString()}`);
+  };
+
+  const renderModuleLessons = (modName: string) => {
+    if (!savedCourseId) return null;
+    const moduleLessons = lessonsInModule(modName);
+    return (
+      <div className='space-y-2 border-t border-slate-200 px-4 py-3'>
+        {lessonsLoading ? (
+          <p className='text-base text-slate-500'>Loading lessons…</p>
+        ) : moduleLessons.length === 0 ? (
+          <p className='text-base text-slate-500'>No lessons in this module yet.</p>
+        ) : (
+          <ul className='space-y-2'>{moduleLessons.map(renderLessonRow)}</ul>
+        )}
+        <button
+          type='button'
+          onClick={() => addLessonToModule(modName)}
+          className='inline-flex items-center gap-1.5 rounded-lg border border-[#E61C24]/20 bg-[#E61C24]/10 px-3 py-1.5 text-base font-semibold text-[#E61C24] transition-colors hover:bg-[#E61C24]/20'
+        >
+          <FiPlus className='h-4 w-4' /> Add lesson
+        </button>
+      </div>
+    );
   };
 
   return (
@@ -2013,9 +2121,9 @@ export default function CourseFormClient({
                 Add Module
               </button>
             </div>
-            <p className='text-sm font-semibold text-slate-400'>
-              Create the curriculum modules for this course first. Later, you
-              can select these modules when assigning lessons.
+            <p className='text-base font-semibold text-slate-500'>
+              Add the curriculum modules, then add lessons inside each module.
+              Save the course after adding or renaming modules.
             </p>
 
             {modules.length === 0 ? (
@@ -2028,8 +2136,9 @@ export default function CourseFormClient({
                 {modules.map((modName, idx) => (
                   <div
                     key={idx}
-                    className='flex items-center justify-between bg-slate-100 border border-slate-200 hover:border-zinc-750 px-4 py-3 rounded-lg transition-colors'
+                    className='rounded-lg border border-slate-200 bg-slate-100 transition-colors'
                   >
+                  <div className='flex items-center justify-between px-4 py-3'>
                     {editingModuleIndex === idx ? (
                       <div className='flex items-center gap-2 w-full'>
                         <input
@@ -2113,7 +2222,19 @@ export default function CourseFormClient({
                       </>
                     )}
                   </div>
+                  {renderModuleLessons(modName)}
+                  </div>
                 ))}
+              </div>
+            )}
+            {savedCourseId && !lessonsLoading && modules.length > 0 && lessonsOutsideModules.length > 0 && (
+              <div className='space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-4'>
+                <p className='text-base font-bold text-amber-900'>Lessons not in any module above</p>
+                <p className='text-base text-amber-900'>
+                  These appear under &ldquo;General Module&rdquo; (or an old module name) on the course page.
+                  Open a lesson and choose its Target Module to move it.
+                </p>
+                <ul className='space-y-2'>{lessonsOutsideModules.map(renderLessonRow)}</ul>
               </div>
             )}
           </div>
@@ -2518,8 +2639,10 @@ export default function CourseFormClient({
                                   only visible to students in {batch.name}.
                                 </p>
                                 {(() => {
-                                  const batchLessons = lessons
-                                    .flatMap((lesson) => {
+                                  // Same order students follow: Course Modules
+                                  // list, then position within each module.
+                                  const batchLessons = sortByCurriculum(
+                                    lessons.flatMap((lesson) => {
                                       const settings =
                                         lesson.batchSettings.find(
                                           (item) => item.batch === batch._id,
@@ -2529,8 +2652,9 @@ export default function CourseFormClient({
                                       return lesson.batchId === batch._id
                                         ? [lesson]
                                         : [];
-                                    })
-                                    .sort((a, b) => a.order - b.order);
+                                    }),
+                                    modules,
+                                  );
                                   if (lessonsLoading) {
                                     return (
                                       <p className='text-base font-semibold text-slate-400 text-center py-6'>
@@ -2553,14 +2677,14 @@ export default function CourseFormClient({
                                           className='flex items-center gap-3 bg-white border border-slate-200 rounded-lg px-4 py-3'
                                         >
                                           <div className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 font-bold text-base'>
-                                            {lesson.order}
+                                            {lesson.moduleOrder ?? lesson.order}
                                           </div>
                                           <div className='flex-1 min-w-0'>
                                             <p className='text-slate-800 font-bold text-base truncate'>
                                               {lesson.title}
                                             </p>
                                             <p className='text-slate-500 text-base font-semibold'>
-                                              {lesson.duration} min
+                                              {lessonModuleName(lesson)} · {lesson.duration} min
                                             </p>
                                           </div>
                                           <span className='inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-600 text-base font-bold capitalize'>

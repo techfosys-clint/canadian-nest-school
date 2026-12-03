@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CourseWatchPage from './page'
 
-const { session, access, preview, lessons } = vi.hoisted(() => ({
+const { session, access, preview, lessons, courseDoc } = vi.hoisted(() => ({
   session: vi.fn(),
   access: vi.fn(),
   preview: vi.fn(),
   lessons: vi.fn(),
+  courseDoc: { current: { _id: 'course', slug: 'example' } as Record<string, unknown> },
 }))
 
 vi.mock('next/navigation', () => ({
@@ -21,7 +22,7 @@ vi.mock('@/lib/db/models/Course', () => ({
   Course: {
     findOne: () => ({
       populate() { return this },
-      lean: async () => ({ _id: 'course', slug: 'example' }),
+      lean: async () => courseDoc.current,
     }),
   },
 }))
@@ -38,6 +39,7 @@ describe('course player access', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     session.mockResolvedValue({ account: { id: 'student' }, role: 'student' })
+    courseDoc.current = { _id: 'course', slug: 'example' }
     lessons.mockReturnValue({
       sort: () => ({
         lean: async () => [{
@@ -57,7 +59,9 @@ describe('course player access', () => {
     const player = await open({ from })
     expect(access).toHaveBeenCalledWith('student', 'course')
     expect(player.props.lessons).toMatchObject([
-      { id: 'visible-lesson', lessonType: 'recorded', videoUrl: 'videos/a.mp4', duration: 45, order: 2 },
+      // `order` is now the lesson's step in the course (Course Modules order,
+      // then position in the module), not the stored per-batch number.
+      { id: 'visible-lesson', lessonType: 'recorded', videoUrl: 'videos/a.mp4', duration: 45, order: 1 },
     ])
     expect(player.props.previewEnrollmentId).toBeUndefined()
   })
@@ -75,7 +79,7 @@ describe('course player access', () => {
     access.mockResolvedValue({ allowed: true, enrollment: { batch: 'student-batch' } })
     const player = await open({ from: 'dashboard' })
     expect(player.props.lessons).toMatchObject([
-      { id: 'visible-lesson', lessonType: 'live', videoUrl: '', duration: 60, order: 4 },
+      { id: 'visible-lesson', lessonType: 'live', videoUrl: '', duration: 60, order: 1 },
     ])
   })
 
@@ -93,9 +97,32 @@ describe('course player access', () => {
     expect(player.props.initialCompletedLessonIds).toEqual(['visible-lesson'])
     expect(access).not.toHaveBeenCalled()
     expect(player.props.lessons).toMatchObject([
-      { id: 'visible-lesson', lessonType: 'live', liveUrl: 'https://example.com/class', duration: 60, order: 4 },
+      { id: 'visible-lesson', lessonType: 'live', liveUrl: 'https://example.com/class', duration: 60, order: 1 },
     ])
     expect(player.props.lessons[0].videoUrl).toBe('')
+  })
+
+  it('lists lessons in Course Modules order, then by position inside each module', async () => {
+    access.mockResolvedValue({ allowed: true, enrollment: { batch: 'batch' } })
+    courseDoc.current = { _id: 'course', slug: 'example', modules: ['Basics', 'Practice'] }
+    lessons.mockReturnValue({
+      sort: () => ({
+        lean: async () => [
+          // Stored serial numbers disagree with the module layout on purpose.
+          { _id: 'practice-1', moduleName: 'Practice', moduleOrder: 1, order: 1, lessonType: 'recorded', duration: 5 },
+          { _id: 'basics-2', moduleName: 'Basics', moduleOrder: 2, order: 2, lessonType: 'recorded', duration: 5 },
+          { _id: 'basics-1', moduleName: 'Basics', moduleOrder: 1, order: 3, lessonType: 'recorded', duration: 5 },
+        ],
+      }),
+    })
+
+    const player = await open({ from: 'courses' })
+
+    expect(player.props.lessons.map((l: { id: string; order: number }) => [l.id, l.order])).toEqual([
+      ['basics-1', 1],
+      ['basics-2', 2],
+      ['practice-1', 3],
+    ])
   })
 
   it('rejects unauthorized previews', async () => {

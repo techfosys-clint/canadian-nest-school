@@ -1,4 +1,5 @@
 import { resolveLessonDelivery } from '@/lib/lessons/delivery'
+import { withCurriculumSequence } from '@/lib/lessons/sequence'
 import React from 'react'
 import { notFound, redirect } from 'next/navigation'
 import { connectToDatabase } from '@/lib/db/mongodb'
@@ -106,12 +107,16 @@ export default async function CourseWatchPage({ params, searchParams }: Props) {
     } : undefined,
   }
 
-  const serializedLessons = lessonsDocs
-    .flatMap((lesson) => {
+  // Course Modules order, then position within each module. `order` becomes
+  // the lesson's step in the course, which drives module order and
+  // "next lesson" in the player.
+  const serializedLessons = withCurriculumSequence(
+    lessonsDocs.flatMap((lesson) => {
       const delivery = resolveLessonDelivery(lesson, studentBatchId)
       return delivery ? [delivery] : []
-    })
-    .sort((a, b) => a.order - b.order)
+    }),
+    (course as { modules?: string[] }).modules ?? [],
+  )
     .map((l) => ({
     id: l._id.toString(),
     title: l.title,

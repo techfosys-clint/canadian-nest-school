@@ -5,6 +5,7 @@ import EnrollButton from '@/components/EnrollButton';
 import FAQ from '@/components/FAQ';
 import GTMTracker from '@/components/GTMTracker';
 import LessonsAccordion from '@/components/LessonsAccordion';
+import { withCurriculumSequence } from '@/lib/lessons/sequence';
 import { verifyToken } from '@/lib/auth/auth';
 import { buildCertificateDescription } from '@/lib/certificate/certificateCopy';
 import { Course } from '@/lib/db/models/Course';
@@ -221,11 +222,15 @@ export default async function CourseDetailPage({ params }: Props) {
     ? getImageUrl(resolvedInstructor.profilePic)
     : '';
 
-  const serializedLessons = (lessonsDocs as any[]).map((l: any) => ({
-    id: l._id.toString(),
+  // Course Modules order, then position within each module.
+  const serializedLessons = withCurriculumSequence(
+    (lessonsDocs as any[]).map((l: any) => ({ ...l, id: l._id.toString(), order: l.order || 1 })),
+    course.modules || [],
+  ).map((l: any) => ({
+    id: l.id,
     title: l.title,
     slug: l.slug,
-    order: l.order || 1,
+    order: l.order,
     moduleOrder: l.moduleOrder || undefined,
     moduleName: l.moduleName || 'General Module',
     lessonType: l.lessonType || 'recorded',

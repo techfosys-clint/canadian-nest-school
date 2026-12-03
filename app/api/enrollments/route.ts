@@ -346,6 +346,7 @@ export async function POST(request: Request) {
     if (existingEnrollment) {
       return NextResponse.json({
         success: true,
+        alreadyEnrolled: true,
         message: 'Already enrolled.',
         enrollmentId: existingEnrollment._id.toString()
       })

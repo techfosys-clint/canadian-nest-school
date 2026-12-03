@@ -69,9 +69,14 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
     timeZone: 'Asia/Dhaka', dateStyle: 'medium', ...(time ? { timeStyle: 'short' } : {}),
   }).format(new Date(value));
   const [termsAccepted, setTermsAccepted] = useState(false);
-  const [showSignIn, setShowSignIn] = useState(false);
-  const authPanel = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (showSignIn) authPanel.current?.scrollIntoView({ block: 'start' }); }, [showSignIn]);
+  // Logged-out visitors sign in first (step 1); the batch and payment
+  // options only appear once they are signed in (step 2). Any plan/batch
+  // passed in the link is kept and preselected after signing in.
+  const [returnedFromSignIn, setReturnedFromSignIn] = useState(false);
+  const stepsBar = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    if (returnedFromSignIn) stepsBar.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [returnedFromSignIn]);
   const [selection, setSelection] = useState(initialSelection);
   const plan = course.plans.find(option => option.type === selection.plan) ??
     (course.plans.length === 1 ? course.plans[0] : undefined);
@@ -87,6 +92,26 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
   // Auth states
   const [user, setUser] = useState<UserSession | null>(null);
   const [loadingSession, setLoadingSession] = useState(true);
+  // Students who already own the course are sent to it instead of buying
+  // again (logged in on arrival, signed in here, or via an old link).
+  const [enrollmentState, setEnrollmentState] = useState<'unknown' | 'checking' | 'enrolled' | 'not_enrolled'>('unknown');
+  useEffect(() => {
+    if (!user) {
+      setEnrollmentState('unknown');
+      return;
+    }
+    let cancelled = false;
+    setEnrollmentState('checking');
+    fetch(`/api/enrollments/status?courseId=${encodeURIComponent(course.id)}`, { cache: 'no-store' })
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (!cancelled) setEnrollmentState(data?.enrolled ? 'enrolled' : 'not_enrolled');
+      })
+      // If the check fails, show the normal checkout; the server still
+      // refuses a second enrollment.
+      .catch(() => { if (!cancelled) setEnrollmentState('not_enrolled'); });
+    return () => { cancelled = true; };
+  }, [user, course.id]);
 
   // Soft-handle legacy EPS fail redirects (?enrollment=failed) — send people
   // to the dashboard confirming flow instead of a hard "purchase failed" feel.
@@ -166,8 +191,14 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
     };
   }, [course.id, course.requiresBatch]);
 
-  // Check login session on mount
+  // Check login session on mount. Runs once per visit: it used to re-run
+  // whenever `user` changed, and since it sets `user` itself it looped,
+  // calling /api/auth/me and firing begin_checkout/user_data_ready over and
+  // over for every logged-in visitor.
+  const sessionChecked = useRef(false);
   useEffect(() => {
+    if (sessionChecked.current) return;
+    sessionChecked.current = true;
     // Fire begin_checkout GTM event
     pushToDataLayer({
       event: 'begin_checkout',
@@ -237,6 +268,7 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
 
   const handleAuthSuccess = (authUser: MobileAuthUser) => {
     setUser(authUser);
+    setReturnedFromSignIn(true);
   };
 
   // Handle Coupon code verification
@@ -321,10 +353,7 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
       setCheckoutError('Choose a payment option.');
       return;
     }
-    if (!user) {
-      setShowSignIn(true);
-      return;
-    }
+    if (!user) return;
     if (billingType !== 'one_time' && !termsAccepted) return;
     setPurchaseLoading(true);
     try {
@@ -340,6 +369,12 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
         }),
       });
       const data = await parseJsonResponse(response);
+
+      if (response.ok && data.success && data.alreadyEnrolled) {
+        // Not a purchase: no payment and no purchase event.
+        setEnrollmentState('enrolled');
+        return;
+      }
 
       if (response.ok && data.success && data.redirectUrl) {
         // Paid course — hand off to the EPS payment gateway. The purchase
@@ -501,15 +536,64 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
       <div className='grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start'>
         {/* LEFT COLUMN: AUTH WORKSPACE OR CHECKOUT BILLING */}
         <div className='lg:col-span-7 space-y-8'>
-          {!user && showSignIn && (
-            <div ref={authPanel} className='scroll-mt-28'><MobileAuthFlow
+          {(!user || returnedFromSignIn) && enrollmentState !== 'enrolled' && (
+            <ol ref={stepsBar} className='scroll-mt-28 flex flex-wrap items-center gap-x-3 gap-y-2 text-base font-semibold' aria-label={label('Checkout steps', 'ভর্তির ধাপ')}>
+              {[
+                label('Sign in', 'সাইন ইন'),
+                label('Choose batch & plan', 'ব্যাচ ও প্ল্যান বাছাই'),
+                label('Confirm & pay', 'নিশ্চিত করে পেমেন্ট'),
+              ].map((step, index) => {
+                const current = user ? 1 : 0;
+                return (
+                  <li key={step} className='flex items-center gap-2' aria-current={index === current ? 'step' : undefined}>
+                    <span className={`flex h-7 w-7 items-center justify-center rounded-full text-base ${index < current ? 'bg-emerald-600 text-white' : index === current ? 'bg-[#E61C24] text-white' : 'bg-zinc-200 text-zinc-600'}`}>
+                      {index < current ? <FiCheck aria-hidden='true' className='h-4 w-4' /> : (index + 1).toLocaleString(language)}
+                    </span>
+                    <span className={index === current ? 'text-zinc-900' : 'text-zinc-500'}>{step}</span>
+                    {index < 2 && <span aria-hidden='true' className='text-zinc-300'>›</span>}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          {!user ? (
+            <MobileAuthFlow
               onSuccess={handleAuthSuccess}
-              heading={label('Sign in to continue', 'পরবর্তী ধাপে যেতে সাইন ইন করুন')}
-              subheading={label('Enter your mobile number.', 'আপনার মোবাইল নম্বর দিন।')}
+              heading={label('Sign in to enroll', 'ভর্তি হতে সাইন ইন করুন')}
+              subheading={label('Enter your mobile number. Next, you will choose your batch and payment option.', 'আপনার মোবাইল নম্বর দিন। এরপর ব্যাচ ও পেমেন্টের বিকল্প বেছে নেবেন।')}
               locale={bn ? 'bn' : 'en'}
               signUpMethod='checkout_inline'
-            /></div>
-          )}
+            />
+          ) : enrollmentState === 'enrolled' ? (
+            <div className='space-y-4 rounded-lg border border-emerald-200 bg-emerald-50 p-6 text-center'>
+              <FiCheckCircle aria-hidden='true' className='mx-auto h-10 w-10 text-emerald-600' />
+              <h2 className='text-xl font-bold text-zinc-900'>
+                {label("You're already enrolled in this course", 'আপনি ইতিমধ্যে এই কোর্সে ভর্তি আছেন')}
+              </h2>
+              <p className='text-base text-zinc-600'>
+                {label('There is nothing to pay. Continue learning from where you left off.', 'নতুন করে কিছু পরিশোধ করতে হবে না। যেখানে শেষ করেছিলেন সেখান থেকে শেখা চালিয়ে যান।')}
+              </p>
+              <div className='flex flex-wrap justify-center gap-3'>
+                <Link
+                  href={`/courses/${course.slug}/watch`}
+                  className='inline-flex items-center gap-2 rounded-lg bg-[#E61C24] px-5 py-3 text-base font-bold text-white hover:bg-[#CC181F]'
+                >
+                  <FiZap aria-hidden='true' className='h-5 w-5 fill-white' />
+                  {label('Continue learning', 'কোর্স চালিয়ে যান')}
+                </Link>
+                <Link
+                  href='/dashboard'
+                  className='inline-flex items-center rounded-lg border border-zinc-200 bg-white px-5 py-3 text-base font-semibold text-zinc-700 hover:border-zinc-300'
+                >
+                  {label('Go to dashboard', 'ড্যাশবোর্ডে যান')}
+                </Link>
+              </div>
+            </div>
+          ) : enrollmentState === 'checking' ? (
+            <p className='rounded-lg border border-zinc-200 bg-white p-6 text-base font-semibold text-zinc-500'>
+              {label('Checking your enrollment…', 'আপনার ভর্তির তথ্য যাচাই করা হচ্ছে…')}
+            </p>
+          ) : (
             <div className='space-y-6'>
               <form onSubmit={handleCompletePurchase} className='space-y-6'>
                 {checkoutError && (
@@ -679,6 +763,7 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
 
                 <div className='lg:hidden'>{renderCoupon('mobile')}</div>
 
+                <div>
                 <button
                   type='submit'
                   disabled={
@@ -699,8 +784,10 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
                     </>
                   )}
                 </button>
+                </div>
               </form>
             </div>
+          )}
         </div>
 
         {/* RIGHT COLUMN: STICKY COURSE SUMMARY CARD & COUPON APPLICATION */}

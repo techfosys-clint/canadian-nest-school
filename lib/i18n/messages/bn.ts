@@ -317,6 +317,42 @@ const bn: Messages = {
     headingAccent: 'টিমের সাথে',
     defaultRole: 'টিম মেম্বার',
   },
+  blogs: {
+    badge: 'ব্লগ',
+    headingBefore: 'Canadian Nest School-এর',
+    headingAccent: 'নলেজ হাব',
+    sectionDescription:
+      'ইংরেজি উচ্চারণ, ফনিক্স আর কথা বলার দক্ষতা সহজে বাড়ানোর জন্য আমাদের সাম্প্রতিক লেখা, প্যারেন্টিং টিপস আর বিশেষজ্ঞ পরামর্শ পড়ুন।',
+    viewAll: 'সব লেখা দেখুন',
+    metaTitle: 'ব্লগ ও লেখা - Canadian Nest School',
+    metaDescription:
+      'ইংরেজি শেখার গাইড, পড়ানোর কৌশল, ক্লাসরুম অ্যাক্টিভিটি আর শিক্ষাবিষয়ক আপডেট — আমাদের অভিজ্ঞ শিক্ষকদের বাছাই করা।',
+    pageBadge: 'নলেজ হাব',
+    pageHeadingBefore: 'শেখার টিপস ও শিক্ষামূলক',
+    pageHeadingAccent: 'রিসোর্স',
+    pageSubtitle:
+      'আমাদের অভিজ্ঞ শিক্ষকদের বাছাই করা ইংরেজি শেখার গাইড, পড়ানোর কৌশল, ক্লাসরুম অ্যাক্টিভিটি আর শিক্ষাবিষয়ক আপডেট পড়ুন।',
+    searchPlaceholder: 'লেখা, লেখক বা বিষয় খুঁজুন...',
+    clearSearch: 'খোঁজা মুছুন',
+    noResultsTitle: 'কিছু পাওয়া যায়নি',
+    noResultsText:
+      'আপনার খোঁজার সাথে মেলে এমন কোনো লেখা পাওয়া যায়নি। অন্য কোনো শব্দ দিয়ে খুঁজে দেখুন।',
+    backToHub: 'নলেজ হাবে ফিরে যান',
+    articleTag: 'লেখা',
+    minRead: '{n} মিনিটের পড়া',
+    shareCta: 'লেখাটি ভালো লাগলে অন্যদের সাথে শেয়ার করুন!',
+    copyLink: 'লিংক কপি করুন',
+    linkCopied: 'লেখার লিংক কপি হয়েছে!',
+    aboutAuthor: 'লেখক সম্পর্কে',
+    authorBio:
+      'Canadian Nest School-এর শিক্ষক, যিনি শিক্ষার্থী ও শিক্ষকদের সাফল্যের জন্য মানসম্মত ইংরেজি শেখার রিসোর্স, ইন্টারঅ্যাক্টিভ পাঠ আর পড়ানোর কৌশল তৈরি করেন।',
+    browseCourses: 'কোর্সগুলো দেখুন',
+    moreArticles: 'আরও লেখা',
+    moreInsights: 'আরও পড়ুন',
+    recommendedReads: 'আপনার জন্য বাছাই করা লেখা',
+    notFoundMetaTitle: 'লেখাটি পাওয়া যায়নি - Canadian Nest School',
+    detailsMetaTitle: 'ব্লগ - Canadian Nest School',
+  },
   common: {
     loading: 'লোড হচ্ছে…',
     learnMore: 'বিস্তারিত দেখুন',

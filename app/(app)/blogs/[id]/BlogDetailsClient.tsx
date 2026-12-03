@@ -1,6 +1,7 @@
 'use client';
 
 import ShareButton from '@/components/ShareButton';
+import { useLocale } from '@/context/LocaleContext';
 import { formatBdDate } from '@/lib/bdTime';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
@@ -55,6 +56,10 @@ export default function BlogDetailsClient({
   recommendedBlogs,
 }: BlogDetailsClientProps) {
   const formattedDate = formatDate(blog.publishedDate || blog.createdAt);
+  const { messages, locale, href } = useLocale();
+  const t = messages.blogs;
+  const minRead = (minutes: number) =>
+    t.minRead.replace('{n}', minutes.toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-US'));
   const readingTime = calculateReadingTime(blog.content);
 
   // Framer Motion Animation Variants
@@ -142,11 +147,11 @@ export default function BlogDetailsClient({
           {/* Back Link */}
           <motion.div variants={fadeInUp} className='mb-10'>
             <Link
-              href='/blogs'
+              href={href('/blogs')}
               className='inline-flex items-center gap-2 text-base font-bold text-zinc-500 hover:text-[#E61C24] transition-colors group'
             >
               <FiArrowLeft className='h-4.5 w-4.5 group-hover:-translate-x-1 transition-transform' />
-              <span>Back to Knowledge Hub</span>
+              <span>{t.backToHub}</span>
             </Link>
           </motion.div>
 
@@ -168,7 +173,7 @@ export default function BlogDetailsClient({
               <motion.div variants={fadeInUp}>
                 <span className='inline-flex items-center gap-1.5 px-3 py-1 bg-zinc-100 text-zinc-555 font-bold text-xs rounded-lg uppercase tracking-wider'>
                   <FiTag className='h-3.5 w-3.5' />
-                  Article
+                  {t.articleTag}
                 </span>
               </motion.div>
             )}
@@ -219,7 +224,7 @@ export default function BlogDetailsClient({
                 </span>
                 <span className='flex items-center gap-1.5'>
                   <FiClock className='h-4 w-4 text-zinc-400' />
-                  {readingTime} min read
+                  {minRead(readingTime)}
                 </span>
               </div>
             </motion.div>
@@ -281,7 +286,7 @@ export default function BlogDetailsClient({
               {/* Sharing Bar */}
               <div className='flex flex-wrap items-center justify-between gap-4 pt-4'>
                 <span className='text-base font-bold text-zinc-900'>
-                  Enjoyed the article? Share it with others!
+                  {t.shareCta}
                 </span>
                 <div className='flex gap-2'>
                   <ShareButton />
@@ -300,7 +305,7 @@ export default function BlogDetailsClient({
                 className='bg-[#f8fafc] border border-zinc-200/80 rounded-lg p-6 space-y-4 shadow-sm hover:shadow-md transition-all duration-300'
               >
                 <h3 className='text-base font-bold text-zinc-900 uppercase tracking-wider pb-2 border-b border-zinc-200/80'>
-                  About The Author
+                  {t.aboutAuthor}
                 </h3>
                 <div className='flex items-center gap-3'>
                   {blog.authorProfilePicUrl ? (
@@ -326,15 +331,13 @@ export default function BlogDetailsClient({
                   </div>
                 </div>
                 <p className='text-base font-medium text-zinc-550 leading-relaxed'>
-                  Canadian Nest School educator dedicated to delivering top-tier
-                  English language learning resources, interactive lessons, and
-                  educational strategies to help students and teachers succeed.
+                  {t.authorBio}
                 </p>
                 <Link
-                  href='/courses'
+                  href={href('/courses')}
                   className='block text-center w-full py-2.5 bg-[#E61C24]/10 hover:bg-[#E61C24] text-[#E61C24] hover:text-white font-bold text-sm rounded-lg transition-colors cursor-pointer'
                 >
-                  Browse My Courses
+                  {t.browseCourses}
                 </Link>
               </motion.div>
 
@@ -348,13 +351,13 @@ export default function BlogDetailsClient({
                   className='bg-[#f8fafc] border border-zinc-200/80 rounded-lg p-6 space-y-5 shadow-sm hover:shadow-md transition-all duration-300'
                 >
                   <h3 className='text-base font-bold text-zinc-900 uppercase tracking-wider pb-2 border-b border-zinc-200/80'>
-                    More Articles
+                    {t.moreArticles}
                   </h3>
                   <div className='space-y-4'>
                     {recommendedBlogs.slice(0, 3).map((rec) => (
                       <Link
                         key={rec.id}
-                        href={`/blogs/${rec.id}`}
+                        href={href(`/blogs/${rec.id}`)}
                         className='flex items-center gap-3.5 group cursor-pointer'
                       >
                         {rec.coverImageUrl ? (
@@ -412,17 +415,17 @@ export default function BlogDetailsClient({
             <div className='flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4'>
               <div>
                 <span className='inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E61C24]/10 text-[#E61C24] text-xs font-bold uppercase tracking-wider mb-3'>
-                  More Insights
+                  {t.moreInsights}
                 </span>
                 <h3 className='text-2xl md:text-3xl font-bold text-zinc-900'>
-                  Recommended Reads
+                  {t.recommendedReads}
                 </h3>
               </div>
               <Link
-                href='/blogs'
+                href={href('/blogs')}
                 className='inline-flex items-center gap-2 text-base font-bold text-[#E61C24] hover:text-[#c3131a] transition-colors group'
               >
-                <span>View all articles</span>
+                <span>{t.viewAll}</span>
                 <FiArrowLeft className='h-4.5 w-4.5 rotate-180 group-hover:translate-x-1 transition-transform' />
               </Link>
             </div>
@@ -444,7 +447,7 @@ export default function BlogDetailsClient({
                     className='flex'
                   >
                     <Link
-                      href={`/blogs/${rec.id}`}
+                      href={href(`/blogs/${rec.id}`)}
                       className='bg-white border border-zinc-200 hover:border-[#E61C24]/30 rounded-lg hover:shadow-lg transition-all duration-300 flex flex-col overflow-hidden group w-full'
                     >
                       {/* Cover Image */}
@@ -481,7 +484,7 @@ export default function BlogDetailsClient({
                         <div className='text-xs font-semibold text-zinc-400 flex items-center gap-3'>
                           <span>{formatDate(rec.publishedDate)}</span>
                           <span className='h-2 w-2 bg-zinc-200 rounded-full' />
-                          <span>{recReadingTime} min read</span>
+                          <span>{minRead(recReadingTime)}</span>
                         </div>
 
                         <h4 className='font-bold text-zinc-900 text-lg leading-snug line-clamp-2 group-hover:text-[#E61C24] transition-colors'>

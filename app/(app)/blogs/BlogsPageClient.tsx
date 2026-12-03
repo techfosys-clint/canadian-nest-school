@@ -1,11 +1,12 @@
 'use client';
 
+import { useLocale } from '@/context/LocaleContext';
+import { formatBdDate } from '@/lib/bdTime';
 import { AnimatePresence, motion } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { FiBookOpen, FiSearch, FiX } from 'react-icons/fi';
-import { formatBdDate } from '@/lib/bdTime';
 
 interface BlogItem {
   id: string;
@@ -39,6 +40,8 @@ function getPlainPreview(htmlContent: string, maxLength = 120): string {
 export default function BlogsPageClient({
   initialBlogs,
 }: BlogsPageClientProps) {
+  const { messages, href } = useLocale();
+  const t = messages.blogs;
   const [searchQuery, setSearchQuery] = useState('');
 
   // Filtered blogs list
@@ -109,15 +112,15 @@ export default function BlogsPageClient({
             className='inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-[#E61C24]/10 text-[#E61C24] text-base font-bold'
           >
             <FiBookOpen className='h-4.5 w-4.5' />
-            Knowledge Hub
+            {t.pageBadge}
           </motion.span>
 
           {/* Centered Heading with Premium Word Mask Reveal */}
           <motion.h1
             variants={staggerContainer}
-            className='text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-zinc-900 leading-[1.2] text-center max-w-4xl flex flex-wrap justify-center gap-x-2.5 overflow-hidden py-1'
+            className='text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-zinc-900 leading-normal text-center max-w-4xl flex flex-wrap justify-center gap-x-2.5 overflow-hidden py-1'
           >
-            {'Insights & Educational'.split(' ').map((word, i) => (
+            {t.pageHeadingBefore.split(' ').map((word, i) => (
               <span
                 key={i}
                 className='relative inline-block overflow-hidden pb-1'
@@ -129,7 +132,7 @@ export default function BlogsPageClient({
             ))}
             <span className='relative inline-block overflow-hidden pb-1 text-[#E61C24]'>
               <motion.span variants={fadeInUp} className='inline-block'>
-                Resources
+                {t.pageHeadingAccent}
               </motion.span>
             </span>
           </motion.h1>
@@ -139,9 +142,7 @@ export default function BlogsPageClient({
             variants={fadeInUp}
             className='text-base font-semibold text-zinc-550 leading-relaxed max-w-2xl text-center mx-auto'
           >
-            Explore English language learning guides, teaching methods,
-            classroom activities, and educational updates curated by our expert
-            instructors.
+            {t.pageSubtitle}
           </motion.p>
 
           {/* Centered Interactive Search Bar */}
@@ -153,7 +154,7 @@ export default function BlogsPageClient({
               <FiSearch className='text-zinc-400 h-5 w-5 shrink-0' />
               <input
                 type='text'
-                placeholder='Search tutorials, authors, or topics...'
+                placeholder={t.searchPlaceholder}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className='w-full bg-transparent text-zinc-800 placeholder:text-zinc-400 font-semibold text-base outline-none border-none'
@@ -162,7 +163,7 @@ export default function BlogsPageClient({
                 <button
                   onClick={() => setSearchQuery('')}
                   className='text-zinc-400 hover:text-zinc-600 transition-colors p-1'
-                  aria-label='Clear search'
+                  aria-label={t.clearSearch}
                 >
                   <FiX className='h-5 w-5' />
                 </button>
@@ -196,7 +197,7 @@ export default function BlogsPageClient({
                     >
                       {/* Cover Image Block - Rounded-lg, fully self-contained */}
                       <Link
-                        href={`/blogs/${blog.id}`}
+                        href={href(`/blogs/${blog.id}`)}
                         className='aspect-16/10 overflow-hidden bg-zinc-50 rounded-lg block relative shadow-sm hover:shadow-md transition-shadow duration-300 cursor-pointer'
                       >
                         {blog.coverImageUrl ? (
@@ -231,7 +232,9 @@ export default function BlogsPageClient({
                       <div className='flex flex-col gap-2.5'>
                         {/* Headline */}
                         <h3 className='text-xl font-bold text-[#0A163A] leading-snug line-clamp-2 hover:text-[#E61C24] transition-colors duration-200'>
-                          <Link href={`/blogs/${blog.id}`}>{blog.title}</Link>
+                          <Link href={href(`/blogs/${blog.id}`)}>
+                            {blog.title}
+                          </Link>
                         </h3>
 
                         {/* Description */}
@@ -288,11 +291,10 @@ export default function BlogsPageClient({
                   />
                 </svg>
                 <h3 className='text-lg font-bold text-zinc-850'>
-                  No Results Found
+                  {t.noResultsTitle}
                 </h3>
                 <p className='text-zinc-550 text-base font-medium mt-1'>
-                  We couldn&apos;t find any articles matching your search or
-                  filters. Try adjusting your search term.
+                  {t.noResultsText}
                 </p>
               </motion.div>
             )}

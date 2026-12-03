@@ -4,6 +4,8 @@ import { connectToDatabase } from '@/lib/db/mongodb'
 import { Blog } from '@/lib/db/models/Blog'
 import BlogDetailsClient from './BlogDetailsClient'
 import { safeId } from '@/lib/db/safeId'
+import { getLocale } from '@/lib/i18n/getLocale'
+import { getMessages } from '@/lib/i18n/getMessages'
 
 type Props = {
   params: Promise<{ id: string }>
@@ -13,11 +15,12 @@ type Props = {
 
 export async function generateMetadata({ params }: Props) {
   const { id } = await params
+  const t = getMessages(await getLocale()).blogs
   await connectToDatabase()
   
   try {
     const blog = await Blog.findById(safeId(id)).lean()
-    if (!blog) return { title: 'Article Not Found - Canadian Nest School' }
+    if (!blog) return { title: t.notFoundMetaTitle }
     
     return {
       title: `${blog.title} - Canadian Nest School`,
@@ -25,7 +28,7 @@ export async function generateMetadata({ params }: Props) {
       keywords: blog.seo?.keywords || '',
     }
   } catch {
-    return { title: 'Blog Details - Canadian Nest School' }
+    return { title: t.detailsMetaTitle }
   }
 }
 

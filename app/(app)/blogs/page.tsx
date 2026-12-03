@@ -2,10 +2,12 @@ import React from 'react'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { Blog } from '@/lib/db/models/Blog'
 import BlogsPageClient from './BlogsPageClient'
+import { getLocale } from '@/lib/i18n/getLocale'
+import { getMessages } from '@/lib/i18n/getMessages'
 
-export const metadata = {
-  title: 'Blog & Articles - Canadian Nest School',
-  description: 'Explore professional guides, tech deep-dives, industry tutorials, and educational updates curated by our senior expert instructors.',
+export async function generateMetadata() {
+  const t = getMessages(await getLocale()).blogs
+  return { title: t.metaTitle, description: t.metaDescription }
 }
 
 export const dynamic = 'force-dynamic'

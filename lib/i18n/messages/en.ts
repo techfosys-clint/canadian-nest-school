@@ -324,6 +324,42 @@ const en: Messages = {
     headingAccent: 'Team',
     defaultRole: 'Team Member',
   },
+  blogs: {
+    badge: 'Blogs',
+    headingBefore: 'The Canadian Nest School',
+    headingAccent: 'Knowledge Hub',
+    sectionDescription:
+      'Read our latest articles, parenting tips, and expert advice on how to improve English pronunciation, phonics, and communication skills easily.',
+    viewAll: 'View All Articles',
+    metaTitle: 'Blog & Articles - Canadian Nest School',
+    metaDescription:
+      'English learning guides, teaching methods, classroom activities, and educational updates curated by our expert instructors.',
+    pageBadge: 'Knowledge Hub',
+    pageHeadingBefore: 'Insights & Educational',
+    pageHeadingAccent: 'Resources',
+    pageSubtitle:
+      'Explore English language learning guides, teaching methods, classroom activities, and educational updates curated by our expert instructors.',
+    searchPlaceholder: 'Search tutorials, authors, or topics...',
+    clearSearch: 'Clear search',
+    noResultsTitle: 'No Results Found',
+    noResultsText:
+      "We couldn't find any articles matching your search. Try a different search term.",
+    backToHub: 'Back to Knowledge Hub',
+    articleTag: 'Article',
+    minRead: '{n} min read',
+    shareCta: 'Enjoyed the article? Share it with others!',
+    copyLink: 'Copy Link',
+    linkCopied: 'Article link copied to clipboard!',
+    aboutAuthor: 'About The Author',
+    authorBio:
+      'Canadian Nest School educator dedicated to delivering top-tier English language learning resources, interactive lessons, and educational strategies to help students and teachers succeed.',
+    browseCourses: 'Browse Courses',
+    moreArticles: 'More Articles',
+    moreInsights: 'More Insights',
+    recommendedReads: 'Recommended Reads',
+    notFoundMetaTitle: 'Article Not Found - Canadian Nest School',
+    detailsMetaTitle: 'Blog - Canadian Nest School',
+  },
   common: {
     loading: 'Loading…',
     learnMore: 'Learn more',

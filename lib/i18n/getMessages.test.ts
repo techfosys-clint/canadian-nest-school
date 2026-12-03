@@ -56,6 +56,7 @@ describe('getMessages', () => {
     expect(Object.keys(messages).sort()).toEqual(
       [
         'about',
+        'blogs',
         'categories',
         'common',
         'contact',
@@ -70,6 +71,17 @@ describe('getMessages', () => {
         'shop',
       ].sort(),
     )
+  })
+
+  it('has every blog text in both languages', () => {
+    const bn = getMessages('bn').blogs
+    const en = getMessages('en').blogs
+    expect(Object.keys(bn).sort()).toEqual(Object.keys(en).sort())
+    for (const value of [...Object.values(bn), ...Object.values(en)]) {
+      expect(value.trim()).not.toBe('')
+    }
+    expect(bn.minRead).toContain('{n}')
+    expect(en.minRead).toContain('{n}')
   })
 
   it('keeps feature item counts aligned across locales', () => {

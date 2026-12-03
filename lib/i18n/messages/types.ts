@@ -176,6 +176,40 @@ export type Messages = {
     headingAccent: string;
     defaultRole: string;
   };
+  blogs: {
+    /** Homepage section */
+    badge: string;
+    headingBefore: string;
+    headingAccent: string;
+    sectionDescription: string;
+    viewAll: string;
+    /** /blogs page */
+    metaTitle: string;
+    metaDescription: string;
+    pageBadge: string;
+    pageHeadingBefore: string;
+    pageHeadingAccent: string;
+    pageSubtitle: string;
+    searchPlaceholder: string;
+    clearSearch: string;
+    noResultsTitle: string;
+    noResultsText: string;
+    /** Article page; `{n}` in minRead is the number of minutes */
+    backToHub: string;
+    articleTag: string;
+    minRead: string;
+    shareCta: string;
+    copyLink: string;
+    linkCopied: string;
+    aboutAuthor: string;
+    authorBio: string;
+    browseCourses: string;
+    moreArticles: string;
+    moreInsights: string;
+    recommendedReads: string;
+    notFoundMetaTitle: string;
+    detailsMetaTitle: string;
+  };
   common: { loading: string; learnMore: string };
   lang: { bn: string; en: string; switchTo: string };
 };

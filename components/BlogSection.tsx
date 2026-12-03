@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from '@/context/LocaleContext';
 import { formatBdDate } from '@/lib/bdTime';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
@@ -59,6 +60,8 @@ const cardVariants = {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function BlogSection({ blogs }: BlogSectionProps) {
+  const { messages, href } = useLocale();
+  const t = messages.blogs;
   if (!blogs || blogs.length === 0) return null;
 
   return (
@@ -73,29 +76,27 @@ export default function BlogSection({ blogs }: BlogSectionProps) {
             {/* Blogs Badge */}
             <div className='inline-flex items-center gap-2 px-3 py-1 bg-zinc-100/80 rounded-lg'>
               <span className='w-2 h-2 rounded-full bg-[#E61C24]' />
-              <span className='text-sm font-bold text-[#4b5563]'>Blogs</span>
+              <span className='text-sm font-bold text-[#4b5563]'>{t.badge}</span>
             </div>
 
             {/* Title */}
             <h2 className='text-2xl sm:text-3xl md:text-4xl font-bold text-[#0A163A] tracking-tight leading-[1.2]'>
-              The Canadian Nest School{' '}
-              <span className='text-[#E61C24]'>Knowledge Hub</span>
+              {t.headingBefore}{' '}
+              <span className='text-[#E61C24]'>{t.headingAccent}</span>
             </h2>
 
             {/* Description */}
             <p className='text-base md:text-lg font-semibold text-[#4F5B7C] leading-relaxed'>
-              Read our latest articles, parenting tips, and expert advice on how
-              to improve English pronunciation, phonics, and communication
-              skills easily.
+              {t.sectionDescription}
             </p>
           </div>
 
           {/* View All Articles Button */}
           <Link
-            href='/blogs'
+            href={href('/blogs')}
             className='hidden md:inline-flex items-center gap-3.5 px-6 py-3 bg-[#E61C24] hover:bg-[#c3131a] text-white font-bold text-base rounded-lg transition-all duration-300 shadow-lg shadow-[#E61C24]/20 group shrink-0 cursor-pointer w-fit'
           >
-            <span>View All Articles</span>
+            <span>{t.viewAll}</span>
             <span className='w-6 h-6 rounded-full bg-white flex items-center justify-center text-[#E61C24] transition-transform group-hover:translate-x-0.5'>
               <FiArrowRight className='h-3.5 w-3.5' />
             </span>
@@ -123,7 +124,7 @@ export default function BlogSection({ blogs }: BlogSectionProps) {
                 <div>
                   {/* Image Container */}
                   <Link
-                    href={`/blogs/${blog.id}`}
+                    href={href(`/blogs/${blog.id}`)}
                     className='block aspect-video w-full overflow-hidden bg-zinc-50 rounded-lg mb-5 cursor-pointer relative'
                   >
                     {blog.coverImageUrl ? (
@@ -155,7 +156,7 @@ export default function BlogSection({ blogs }: BlogSectionProps) {
 
                   {/* Title */}
                   <h3 className='text-lg sm:text-xl font-bold text-[#0A163A] tracking-tight line-clamp-2 leading-snug hover:text-[#E61C24] transition-colors duration-200 cursor-pointer mb-2.5'>
-                    <Link href={`/blogs/${blog.id}`}>{blog.title}</Link>
+                    <Link href={href(`/blogs/${blog.id}`)}>{blog.title}</Link>
                   </h3>
 
                   {/* Description */}

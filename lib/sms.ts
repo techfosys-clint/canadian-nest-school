@@ -12,6 +12,9 @@ export function buildOtpMessage(otp: string): string {
   return `[ Canadian Nest School ]\n\nYour verification code is: ${otp}\n\nPlease do not share this code with anyone. Valid for 5 minutes.`
 }
 
+/** Give up on the SMS gateway after this long, so visitors are not left waiting. */
+const SMS_TIMEOUT_MS = 15_000
+
 async function callSmsGateway(endpoint: '/send-message' | '/resend-message', phone: string, message: string): Promise<boolean> {
   const baseUrl = process.env.SMS_GATEWAY_BASE_URL
   const clientId = process.env.SMS_GATEWAY_CLIENT_ID
@@ -32,6 +35,7 @@ async function callSmsGateway(endpoint: '/send-message' | '/resend-message', pho
         recipient: phone,
         message,
       }),
+      signal: AbortSignal.timeout(SMS_TIMEOUT_MS),
     })
 
     const data = await res.json().catch(() => null)

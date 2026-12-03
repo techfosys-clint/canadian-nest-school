@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     if (!sent) {
       return NextResponse.json(
         { success: false, error: 'Failed to send OTP. Please try again.' },
-        { status: 502 }
+        { status: 424 }
       )
     }
 

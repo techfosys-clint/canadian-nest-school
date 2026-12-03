@@ -48,6 +48,24 @@ export default function MobileAuthFlow({
   signUpMethod = 'mobile_auth_flow',
 }: MobileAuthFlowProps) {
   const t = (en: string, bn: string) => locale === 'bn' ? bn : en;
+
+  // Reads an API answer. If something in front of the server (Cloudflare,
+  // the hosting proxy) answered with an HTML error page instead of our JSON,
+  // show a plain message rather than "Unexpected token '<'".
+  const readJson = async (res: Response) => {
+    const text = await res.text();
+    if (!text.trim()) return {};
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new Error(
+        t(
+          "We couldn't reach the server. Please try again in a moment.",
+          'সার্ভারের সাথে সংযোগে সমস্যা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+        ),
+      );
+    }
+  };
   const [step, setStep] = useState<AuthStep>('phone');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -110,7 +128,7 @@ export default function MobileAuthFlow({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: targetPhone }),
       });
-      const data = await res.json();
+      const data = await readJson(res);
       if (!res.ok) {
         throw new Error(data.error || 'Failed to send OTP.');
       }
@@ -142,7 +160,7 @@ export default function MobileAuthFlow({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: phone.trim() }),
       });
-      const data = await res.json();
+      const data = await readJson(res);
 
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Unable to verify this mobile number.');
@@ -178,7 +196,7 @@ export default function MobileAuthFlow({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: phone.trim(), password }),
       });
-      const data = await res.json();
+      const data = await readJson(res);
 
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Invalid mobile number or password.');
@@ -211,7 +229,7 @@ export default function MobileAuthFlow({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: phone.trim(), otp: otp.trim() }),
       });
-      const data = await res.json();
+      const data = await readJson(res);
 
       if (!res.ok) {
         throw new Error(data.error || 'Incorrect OTP.');
@@ -255,7 +273,7 @@ export default function MobileAuthFlow({
           role: 'student',
         }),
       });
-      const regData = await regRes.json();
+      const regData = await readJson(regRes);
 
       if (!regRes.ok || !regData.success) {
         throw new Error(regData.error || 'Registration failed.');
@@ -267,7 +285,7 @@ export default function MobileAuthFlow({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: loginEmail, password: regPassword }),
       });
-      const loginData = await loginRes.json();
+      const loginData = await readJson(loginRes);
 
       if (!loginRes.ok || !loginData.success) {
         throw new Error(

@@ -8,16 +8,9 @@ export {
   formatCertificateDate,
 } from '@/lib/certificate/certificateCopy';
 
-/** Prefer assets/ (not volume-mounted). Fallbacks cover local/legacy paths. */
-const CERTIFICATE_BACKGROUND_CANDIDATES = [
-  path.join(
-    process.cwd(),
-    'assets',
-    'certificates',
-    'certificate-background.webp',
-  ),
-  path.join(process.cwd(), 'public', 'media', 'certificate-background.webp'),
-];
+/** Where the background is looked for, in order (for the error message). */
+const CERTIFICATE_BACKGROUND_LOCATIONS =
+  'assets/certificates/certificate-background.webp | public/media/certificate-background.webp';
 
 const NAME_FONT = path.join(
   process.cwd(),
@@ -65,27 +58,34 @@ function fitFontSize(
   return minSize;
 }
 
-async function resolveReadablePath(
-  candidates: string[],
-): Promise<string | null> {
-  for (const candidate of candidates) {
-    try {
-      await fs.promises.access(candidate, fs.constants.R_OK);
-      return candidate;
-    } catch {
-      /* try next */
-    }
+/**
+ * Reads the background from assets/ (not volume-mounted), else the legacy
+ * public/media copy. Each path is written out in full rather than picked
+ * from a list at runtime, so the build can tell exactly which file is meant
+ * (a runtime-chosen path made Turbopack trace the whole project).
+ */
+async function readBackgroundSource(): Promise<Buffer | null> {
+  try {
+    return await fs.promises.readFile(
+      path.join(process.cwd(), 'assets', 'certificates', 'certificate-background.webp'),
+    );
+  } catch {
+    /* try the next location */
   }
-  return null;
+  try {
+    return await fs.promises.readFile(
+      path.join(process.cwd(), 'public', 'media', 'certificate-background.webp'),
+    );
+  } catch {
+    return null;
+  }
 }
 
 async function loadBackgroundBuffer(): Promise<Buffer> {
-  const backgroundPath = await resolveReadablePath(
-    CERTIFICATE_BACKGROUND_CANDIDATES,
-  );
-  if (!backgroundPath) {
+  const source = await readBackgroundSource();
+  if (!source) {
     throw new Error(
-      `Certificate background missing. Tried: ${CERTIFICATE_BACKGROUND_CANDIDATES.join(' | ')}`,
+      `Certificate background missing. Tried: ${CERTIFICATE_BACKGROUND_LOCATIONS}`,
     );
   }
 
@@ -98,7 +98,6 @@ async function loadBackgroundBuffer(): Promise<Buffer> {
     );
   }
 
-  const source = await fs.promises.readFile(backgroundPath);
   return sharp(source).jpeg({ quality: 95 }).toBuffer();
 }
 

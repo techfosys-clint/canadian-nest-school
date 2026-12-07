@@ -479,6 +479,7 @@ export default function StaffRegisterFormClient() {
                   { key: 'courses', label: 'Courses Management' },
                   { key: 'lessons', label: 'Lessons Syllabus' },
                   { key: 'reviews', label: 'Reviews Moderate' },
+                  { key: 'reviews-own', label: 'Moderate My Reviews' },
                   { key: 'categories', label: 'Categories' },
                   { key: 'faqs', label: 'FAQs Landing' },
                   { key: 'blogs', label: 'Blog Posts' },

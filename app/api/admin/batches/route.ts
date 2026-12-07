@@ -47,6 +47,33 @@ export async function GET(request: Request) {
       .sort({ createdAt: -1 })
       .lean()
 
+    // Students who bought the course and picked this batch are enrolled via
+    // Enrollment, not always pushed into batch.students. Merge both so the
+    // attendance sheet and batch views show everyone.
+    const { Enrollment } = await import('@/lib/db/models/Enrollment')
+    const enrolled = await Enrollment.find({
+      batch: { $in: batches.map((b: any) => b._id) },
+      paymentStatus: 'completed',
+    })
+      .select('batch student')
+      .populate('student', 'name email phone')
+      .lean()
+    const enrolledByBatch = new Map<string, any[]>()
+    for (const e of enrolled as any[]) {
+      if (!e.student) continue
+      const key = String(e.batch)
+      enrolledByBatch.set(key, [...(enrolledByBatch.get(key) ?? []), e.student])
+    }
+    for (const b of batches as any[]) {
+      const seen = new Set((b.students ?? []).map((st: any) => String(st?._id ?? st)))
+      for (const st of enrolledByBatch.get(String(b._id)) ?? []) {
+        if (!seen.has(String(st._id))) {
+          seen.add(String(st._id))
+          b.students = [...(b.students ?? []), st]
+        }
+      }
+    }
+
     const {
       canStudentJoinBatch,
       isBatchAcceptingStudents,

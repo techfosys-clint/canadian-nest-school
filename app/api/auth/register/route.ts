@@ -60,8 +60,10 @@ export async function POST(request: Request) {
       )
     }
 
+    // Students sign up with mobile + OTP + password; email is optional and
+    // can be added later from the profile. Staff accounts still need one.
     const emailLower = email ? String(email).toLowerCase().trim() : ''
-    if (!emailLower) {
+    if (!emailLower && targetRole !== 'student') {
       return NextResponse.json(
         { success: false, error: 'Email is required.' },
         { status: 400 }
@@ -78,14 +80,30 @@ export async function POST(request: Request) {
     await connectToDatabase()
 
     // 2. Check for duplicate email/phone across collections
-    const existingStudent = await Student.findOne({ email: emailLower })
-    const existingUser = await User.findOne({ email: emailLower })
+    if (emailLower) {
+      const existingStudent = await Student.findOne({ email: emailLower })
+      const existingUser = await User.findOne({ email: emailLower })
 
-    if (existingStudent || existingUser) {
-      return NextResponse.json(
-        { success: false, error: 'Email is already registered.' },
-        { status: 400 }
-      )
+      if (existingStudent || existingUser) {
+        return NextResponse.json(
+          { success: false, error: 'Email is already registered.' },
+          { status: 400 }
+        )
+      }
+    }
+
+    if (targetRole === 'student') {
+      // The phone is the login, so it must be free.
+      const [phoneStudent, phoneUser] = await Promise.all([
+        Student.exists({ phone }),
+        User.exists({ phone }),
+      ])
+      if (phoneStudent || phoneUser) {
+        return NextResponse.json(
+          { success: false, error: 'This mobile number already has an account. Please sign in.' },
+          { status: 400 }
+        )
+      }
     }
 
     if (targetRole === 'student') {
@@ -190,7 +208,7 @@ export async function POST(request: Request) {
       const studentId = await allocateStudentId()
       newUser = await Student.create({
         name,
-        email: emailLower,
+        email: emailLower || undefined,
         password: hashedPassword,
         phone,
         studentId,

@@ -31,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   if (locale === "bn") {
     return {
-      title: "Canadian Nest School - ইংরেজি শেখার প্ল্যাটফর্ম",
+      title: "Canadian Nest School - ইংরেজি শেখার সেরা প্ল্যাটফর্ম",
       description:
         "আন্তর্জাতিক মানের ফনিক্স, স্পোকেন ইংলিশ, IELTS ও শিক্ষক প্রশিক্ষণ কোর্স।",
     };

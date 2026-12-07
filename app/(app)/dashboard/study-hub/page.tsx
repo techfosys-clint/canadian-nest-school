@@ -16,6 +16,7 @@ import {
   FiLink,
   FiRadio,
 } from 'react-icons/fi';
+import { recordLiveJoin } from '@/lib/attendance/recordJoin';
 
 interface UserSession {
   id: string;
@@ -182,6 +183,7 @@ export default function StudyHubPage() {
                 new Date(featuredLiveClass.liveDate).getTime() <= now ? (
                   <a
                     href={featuredLiveClass.liveUrl}
+                    onClick={() => recordLiveJoin(featuredLiveClass.lessonId)}
                     target='_blank'
                     rel='noopener noreferrer'
                     className='w-full inline-flex items-center justify-center gap-2 py-3 rounded-lg bg-[#E61C24] hover:bg-[#CC181F] text-white font-bold text-base transition-colors'

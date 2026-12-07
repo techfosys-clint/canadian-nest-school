@@ -34,9 +34,21 @@ export default function CourseCertificateSample({
     };
   }, [open]);
 
+  // Small certificates (under 28rem wide, e.g. the course card on any
+  // screen, or the enlarged view on a phone) show only the opening line and
+  // the award date, a little larger. Wider ones show the full text at the
+  // real PDF proportions.
+  const [body = '', awarded = ''] = description.split(/\n\s*\n/);
+  const firstSentence = body.split(/(?<=\.)\s/)[0] || body;
+  const shortDescription = [firstSentence, awarded].filter(Boolean).join('\n');
+
+  // All text is sized in container-width units (cqw) taken from the PDF
+  // (name 52pt, body 14pt on a 1125pt-wide page), so it scales with the
+  // certificate itself and always ends above the seal and signature
+  // (which start at 71% of the height).
   const frame = (large: boolean) => (
     <div
-      className={`relative w-full overflow-hidden rounded-lg border border-zinc-200/80 bg-zinc-100 shadow-sm ${
+      className={`@container relative w-full overflow-hidden rounded-lg border border-zinc-200/80 bg-zinc-100 shadow-sm ${
         large ? '' : 'aspect-1500/1060'
       }`}
       style={large ? { aspectRatio: '1500 / 1060' } : undefined}
@@ -50,22 +62,17 @@ export default function CourseCertificateSample({
       />
       <div className='absolute inset-0'>
         <p
-          className={`absolute left-0 right-0 text-center font-serif italic font-bold text-[#C4A035] px-[12%] ${
-            large ? 'text-3xl md:text-5xl' : 'text-base sm:text-lg'
-          }`}
+          className='absolute left-0 right-0 text-center font-serif italic font-bold text-[#C4A035] px-[12%] text-[4.6cqw] leading-none'
           style={{ top: '49%', transform: 'translateY(-50%)' }}
         >
           {placeholderName}
         </p>
         <p
-          className={`absolute left-[12%] right-[12%] text-center font-sans text-[#3F3F46] whitespace-pre-line ${
-            large
-              ? 'text-base md:text-lg leading-relaxed'
-              : 'text-[8px] sm:text-[9px] leading-snug'
-          }`}
+          className='absolute left-[12%] right-[12%] text-center font-sans text-[#3F3F46] whitespace-pre-line leading-[1.4] text-[2cqw] @md:text-[1.25cqw]'
           style={{ top: '58.5%' }}
         >
-          {description}
+          <span className='@md:hidden'>{shortDescription}</span>
+          <span className='hidden @md:inline'>{description}</span>
         </p>
       </div>
       <span className='sr-only'>

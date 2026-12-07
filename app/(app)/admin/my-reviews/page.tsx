@@ -1,9 +1,13 @@
 'use client'
 
 import React, { useEffect, useMemo, useState } from 'react'
+import Swal from 'sweetalert2'
 import {
   FiBookOpen,
+  FiCheck,
   FiClock,
+  FiTrash2,
+  FiX,
   FiMessageSquare,
   FiSearch,
   FiStar,
@@ -15,6 +19,9 @@ type ReviewStatus = 'pending' | 'approved' | 'rejected'
 
 interface TeacherReviewItem {
   id: string
+  /** Course review id for the student's whole review pack; null if missing. */
+  packId: string | null
+  instructorName: string | null
   studentName: string
   courseTitle: string
   rating: number
@@ -69,22 +76,69 @@ export default function TeacherMyReviewsPage() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | ReviewStatus>('all')
   const [courseFilter, setCourseFilter] = useState('all')
+  const [canModerate, setCanModerate] = useState(false)
+  const [scope, setScope] = useState<'mine' | 'all'>('mine')
+  // Pack currently being updated, so its buttons show progress.
+  const [busyPack, setBusyPack] = useState<string | null>(null)
+
+  async function load() {
+    try {
+      const res = await fetch('/api/instructor/reviews', { cache: 'no-store' })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to load reviews.')
+      setReviews(data.docs || [])
+      setCanModerate(Boolean(data.canModerate))
+      setScope(data.scope === 'all' ? 'all' : 'mine')
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to load reviews.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   useEffect(() => {
-    async function load() {
-      try {
-        const res = await fetch('/api/instructor/reviews', { cache: 'no-store' })
-        const data = await res.json()
-        if (!res.ok) throw new Error(data.error || 'Failed to load reviews.')
-        setReviews(data.docs || [])
-      } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Failed to load reviews.')
-      } finally {
-        setLoading(false)
-      }
-    }
     load()
   }, [])
+
+  async function moderate(review: TeacherReviewItem, action: 'approved' | 'rejected' | 'delete') {
+    if (!review.packId) return
+    if (action === 'delete') {
+      const confirm = await Swal.fire({
+        icon: 'warning',
+        title: 'Delete this review?',
+        text: `${review.studentName}'s course review and teacher reviews for ${review.courseTitle} will be deleted permanently. This cannot be undone.`,
+        showCancelButton: true,
+        confirmButtonText: 'Delete permanently',
+        cancelButtonText: 'Keep',
+        confirmButtonColor: '#E61C24',
+      })
+      if (!confirm.isConfirmed) return
+    }
+
+    setBusyPack(review.packId)
+    try {
+      const res =
+        action === 'delete'
+          ? await fetch(`/api/admin/reviews/packs?reviewId=${encodeURIComponent(review.packId)}`, { method: 'DELETE' })
+          : await fetch('/api/admin/reviews/moderate', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ reviewId: review.packId, status: action }),
+            })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Could not update the review.')
+      await load()
+    } catch (err: unknown) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Not updated',
+        text: err instanceof Error ? err.message : 'Could not update the review.',
+        confirmButtonColor: '#E61C24',
+      })
+    } finally {
+      setBusyPack(null)
+    }
+  }
 
   const courses = useMemo(() => {
     return Array.from(new Set(reviews.map((r) => r.courseTitle))).sort()
@@ -130,17 +184,19 @@ export default function TeacherMyReviewsPage() {
       <div className="border-b border-slate-200 pb-5">
         <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2 select-none">
           <FiStar className="text-[#E61C24] h-7 w-7" />
-          Student Reviews About Me
+          {scope === 'all' ? 'Teacher Reviews' : 'Student Reviews About Me'}
         </h1>
         <p className="text-base font-semibold text-slate-500 mt-1 select-none">
-          Feedback students submitted after completing courses you teach. View only —
-          only admins and staff can approve reviews.
+          {scope === 'all'
+            ? 'Feedback students left for every teacher after finishing a course.'
+            : 'Feedback students submitted after completing courses you teach.'}
         </p>
       </div>
 
       <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-base font-semibold text-slate-600">
-        This page is view-only. You cannot approve or reject reviews — admins and staff moderate
-        course and teacher feedback in one combined action.
+        {canModerate
+          ? 'Approve, reject or delete works on the student’s whole review: their course review and all of their teacher reviews for that course change together.'
+          : 'This page is view-only. An admin can approve, reject or delete reviews, or give you the “Moderate My Reviews” permission.'}
       </div>
 
       {error && (
@@ -268,6 +324,11 @@ export default function TeacherMyReviewsPage() {
                           <FiBookOpen className="h-4 w-4 text-slate-400 shrink-0" />
                           <span className="truncate">{review.courseTitle}</span>
                         </p>
+                        {scope === 'all' && review.instructorName && (
+                          <p className="text-base font-semibold text-slate-500">
+                            About: <span className="text-slate-700">{review.instructorName}</span>
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -285,9 +346,49 @@ export default function TeacherMyReviewsPage() {
                     &ldquo;{review.comment}&rdquo;
                   </p>
 
-                  <p className="text-base font-semibold text-slate-400">
-                    Submitted {formatDate(review.createdAt)}
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-base font-semibold text-slate-400">
+                      Submitted {formatDate(review.createdAt)}
+                    </p>
+                    {canModerate && (
+                      review.packId ? (
+                        <div className="flex flex-wrap gap-2">
+                          {review.status !== 'approved' && (
+                            <button
+                              type="button"
+                              disabled={busyPack === review.packId}
+                              onClick={() => moderate(review, 'approved')}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-base font-bold text-white disabled:opacity-60 cursor-pointer"
+                            >
+                              <FiCheck className="h-4 w-4" /> Approve
+                            </button>
+                          )}
+                          {review.status !== 'rejected' && (
+                            <button
+                              type="button"
+                              disabled={busyPack === review.packId}
+                              onClick={() => moderate(review, 'rejected')}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:border-slate-300 px-3.5 py-2 text-base font-bold text-slate-700 disabled:opacity-60 cursor-pointer"
+                            >
+                              <FiX className="h-4 w-4" /> Reject
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={busyPack === review.packId}
+                            onClick={() => moderate(review, 'delete')}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 px-3.5 py-2 text-base font-bold text-rose-600 disabled:opacity-60 cursor-pointer"
+                          >
+                            <FiTrash2 className="h-4 w-4" /> Delete
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-base font-semibold text-slate-500">
+                          No course review yet, so there is nothing to approve.
+                        </p>
+                      )
+                    )}
+                  </div>
                 </li>
               )
             })}

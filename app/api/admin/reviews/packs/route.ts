@@ -14,6 +14,7 @@ import {
 import mongoose from 'mongoose'
 import '@/lib/db/models/Student'
 import '@/lib/db/models/User'
+import { getPackModerator } from '@/lib/reviews/moderationAccess'
 
 export const dynamic = 'force-dynamic'
 
@@ -198,14 +199,14 @@ export async function DELETE(request: Request) {
   try {
     await connectToDatabase()
 
-    const user = await getAuthorizedUser(['admin', 'staff'], 'reviews')
-    if (!user) {
-      return NextResponse.json({ error: 'Forbidden: Insufficient permissions.' }, { status: 403 })
-    }
-
     const reviewId = new URL(request.url).searchParams.get('reviewId') || ''
     if (!mongoose.isValidObjectId(reviewId)) {
       return NextResponse.json({ error: 'A valid reviewId is required.' }, { status: 400 })
+    }
+
+    const user = await getPackModerator(reviewId)
+    if (!user) {
+      return NextResponse.json({ error: 'Forbidden: Insufficient permissions.' }, { status: 403 })
     }
 
     const { courseId, teacherReviewsDeleted } = await deleteReviewPack(reviewId)

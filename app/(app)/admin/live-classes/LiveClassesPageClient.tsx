@@ -3,9 +3,14 @@
 import React, { useState, useEffect } from 'react'
 import { FiRadio, FiRefreshCw, FiExternalLink } from 'react-icons/fi'
 import Swal from 'sweetalert2'
+import { liveClassPhase, orderLiveClasses } from '@/lib/liveClasses/order'
 
 interface LiveLesson {
   id: string
+  courseId: string
+  batchId: string | null
+  batchName: string | null
+  order: number | null
   title: string
   slug: string
   courseTitle: string
@@ -22,19 +27,30 @@ export default function LiveClassesPageClient() {
   const [refreshing, setRefreshing] = useState(false)
   const [now] = useState(() => Date.now())
 
-  // A class has ended once its start time plus its duration has passed.
-  const hasEnded = (lesson: LiveLesson) => {
-    if (!lesson.liveDate) return false
-    const start = new Date(lesson.liveDate).getTime()
-    return start + (lesson.duration || 60) * 60 * 1000 < now
-  }
-  // Upcoming / in-progress first (soonest first), then ended (most recent first).
-  const upcomingLessons = lessons.filter((l) => !hasEnded(l))
-  const endedLessons = lessons
-    .filter((l) => hasEnded(l))
-    .sort((a, b) => new Date(b.liveDate || 0).getTime() - new Date(a.liveDate || 0).getTime())
-  const orderedLessons = [...upcomingLessons, ...endedLessons]
-  const upcomingCount = upcomingLessons.length
+  // Teachers pick a course, then a batch, to see just that class list.
+  const [courseFilter, setCourseFilter] = useState('')
+  const [batchFilter, setBatchFilter] = useState('')
+
+  const hasEnded = (lesson: LiveLesson) => liveClassPhase(lesson, now) === 'ended'
+
+  const courseOptions = [...new Map(lessons.map((l) => [l.courseId, l.courseTitle])).entries()]
+    .sort((a, b) => a[1].localeCompare(b[1]))
+  const batchOptions = [...new Map(
+    lessons
+      .filter((l) => l.courseId === courseFilter && l.batchId)
+      .map((l) => [l.batchId as string, l.batchName || 'Batch']),
+  ).entries()]
+  const hasDefaultDelivery = lessons.some((l) => l.courseId === courseFilter && !l.batchId)
+
+  const filteredLessons = lessons.filter((l) =>
+    (!courseFilter || l.courseId === courseFilter) &&
+    (!batchFilter || (batchFilter === 'all-batches' ? !l.batchId : l.batchId === batchFilter)),
+  )
+  // Upcoming (soonest first), then ended (latest first), then not yet scheduled.
+  const orderedLessons = orderLiveClasses(filteredLessons, now)
+  const upcomingCount = filteredLessons.filter((l) => liveClassPhase(l, now) === 'upcoming').length
+  const endedCount = filteredLessons.filter((l) => liveClassPhase(l, now) === 'ended').length
+  const unscheduledCount = filteredLessons.length - upcomingCount - endedCount
 
   async function fetchLiveLessons() {
     try {
@@ -104,9 +120,42 @@ export default function LiveClassesPageClient() {
           </div>
         ) : (
           <div>
-            <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-              <p className="text-base font-bold text-slate-500">
-                Upcoming ({upcomingCount}) · Ended ({lessons.length - upcomingCount})
+            <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-end justify-between gap-4">
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="grid gap-1 text-base font-semibold text-slate-600">
+                  Course
+                  <select
+                    value={courseFilter}
+                    onChange={(e) => { setCourseFilter(e.target.value); setBatchFilter('') }}
+                    className="min-w-56 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base font-semibold text-slate-800"
+                  >
+                    <option value="">All courses</option>
+                    {courseOptions.map(([id, title]) => (
+                      <option key={id} value={id}>{title}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grid gap-1 text-base font-semibold text-slate-600">
+                  Batch
+                  <select
+                    value={batchFilter}
+                    onChange={(e) => setBatchFilter(e.target.value)}
+                    disabled={!courseFilter}
+                    title={courseFilter ? undefined : 'Choose a course first'}
+                    className="min-w-48 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base font-semibold text-slate-800 disabled:bg-slate-100 disabled:text-slate-400"
+                  >
+                    <option value="">{courseFilter ? 'All batches' : 'Choose a course first'}</option>
+                    {batchOptions.map(([id, name]) => (
+                      <option key={id} value={id}>{name}</option>
+                    ))}
+                    {hasDefaultDelivery && batchOptions.length > 0 && (
+                      <option value="all-batches">Shared (no batch date)</option>
+                    )}
+                  </select>
+                </label>
+              </div>
+              <p className="text-base font-bold text-slate-500 tabular-nums">
+                Upcoming ({upcomingCount}) · Ended ({endedCount}) · Not scheduled ({unscheduledCount})
               </p>
             </div>
 
@@ -115,13 +164,20 @@ export default function LiveClassesPageClient() {
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold text-base uppercase tracking-wider font-display">
                     <th className="px-6 py-3.5">Live Class Topic</th>
-                    <th className="px-6 py-3.5">Course Name</th>
+                    <th className="px-6 py-3.5">Course &amp; Batch</th>
                     <th className="px-6 py-3.5">Scheduled Date & Time</th>
                     <th className="px-6 py-3.5 text-center">Platform</th>
                     <th className="px-6 py-3.5 text-right w-32">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-semibold text-slate-700">
+                  {orderedLessons.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="px-6 py-12 text-center text-base font-semibold text-slate-500">
+                        No live classes for this course and batch yet.
+                      </td>
+                    </tr>
+                  )}
                   {orderedLessons.map((lesson) => {
                     const dateObj = lesson.liveDate ? new Date(lesson.liveDate) : null
                     const formattedDate = dateObj
@@ -155,6 +211,9 @@ export default function LiveClassesPageClient() {
                         {/* Course */}
                         <td className="px-6 py-4 text-slate-600 text-base">
                           {lesson.courseTitle}
+                          {lesson.batchName && (
+                            <span className="block text-slate-500 font-normal">{lesson.batchName}</span>
+                          )}
                         </td>
                         {/* Scheduled Date */}
                         <td className="px-6 py-4 text-base">

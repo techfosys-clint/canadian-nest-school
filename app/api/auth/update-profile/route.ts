@@ -12,6 +12,7 @@ import { isValidBdPhone, normalizePhone } from '@/lib/phone'
 import { parseProfileImage } from '@/lib/profileImage'
 import { endAllSessions } from '@/lib/auth/accountStatus'
 import { setSessionCookie } from '@/lib/auth/sessionCookie'
+import { isValidCertificateName, missingForCertificate } from '@/lib/students/profileCompletion'
 
 /** Checks the SMS code sent to `phone` for a phone-number change. */
 async function checkPhoneOtp(
@@ -78,7 +79,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
-    const { name, phone, phoneOtp, profilePic, currentPassword, newPassword } = body
+    const { name, phone, phoneOtp, profilePic, currentPassword, newPassword, certificateName, email } = body
 
     // 2. Basic validation
     if (!name) {
@@ -86,6 +87,47 @@ export async function POST(request: Request) {
         { success: false, error: 'Name is required.' },
         { status: 400 }
       )
+    }
+
+    // 2b. Student-only optional fields: certificate name and email.
+    let newCertificateName: string | undefined
+    let newEmail: string | null | undefined // null = remove
+    if (role === 'student') {
+      if (typeof certificateName === 'string' && certificateName.trim()) {
+        const cleaned = certificateName.trim().replace(/\s+/g, ' ')
+        if (!isValidCertificateName(cleaned)) {
+          return NextResponse.json(
+            { success: false, error: 'Write the certificate name in English letters only (e.g. Nusrat Jahan).' },
+            { status: 400 }
+          )
+        }
+        newCertificateName = cleaned
+      }
+
+      if (typeof email === 'string') {
+        const cleanedEmail = email.trim().toLowerCase()
+        if (!cleanedEmail) {
+          newEmail = authUser.email ? null : undefined
+        } else if (cleanedEmail !== authUser.email) {
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanedEmail)) {
+            return NextResponse.json(
+              { success: false, error: 'Enter a valid email address.' },
+              { status: 400 }
+            )
+          }
+          const [studentTaken, userTaken] = await Promise.all([
+            Student.exists({ email: cleanedEmail, _id: { $ne: authUser._id } }),
+            User.exists({ email: cleanedEmail }),
+          ])
+          if (studentTaken || userTaken) {
+            return NextResponse.json(
+              { success: false, error: 'This email is already used by another account.' },
+              { status: 409 }
+            )
+          }
+          newEmail = cleanedEmail
+        }
+      }
     }
 
     // 3. Phone change: a different number must be confirmed with the SMS code
@@ -210,6 +252,15 @@ export async function POST(request: Request) {
       authUser.profilePic = profilePicId
     }
 
+    if (newCertificateName) {
+      authUser.certificateName = newCertificateName
+    }
+    if (newEmail === null) {
+      authUser.email = undefined
+    } else if (newEmail) {
+      authUser.email = newEmail
+    }
+
     // 6. Handle password updates
     let passwordChanged = false
     if (currentPassword && newPassword) {
@@ -262,6 +313,12 @@ export async function POST(request: Request) {
       phone: authUser.phone,
       profilePic: profilePicUrl,
       role: role,
+      ...(role === 'student'
+        ? {
+            certificateName: authUser.certificateName || '',
+            missingForCertificate: missingForCertificate(authUser),
+          }
+        : {}),
     }
 
     const response = NextResponse.json({

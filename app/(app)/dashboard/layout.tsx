@@ -1,6 +1,5 @@
 'use client';
 
-import RequiredStudentPhotoModal from '@/components/RequiredStudentPhotoModal';
 import CourseAccessNotice from '@/components/CourseAccessNotice';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -29,10 +28,11 @@ import { fetchSession } from '@/lib/client/sessionUser';
 interface UserSession {
   id: string;
   name: string;
-  email: string;
+  email?: string;
   phone?: string;
   profilePic?: string | null;
   role: string;
+  missingForCertificate?: string[];
 }
 
 export default function DashboardLayout({
@@ -107,8 +107,12 @@ export default function DashboardLayout({
 
   if (!user) return null;
 
-  const needsStudentPhoto =
-    user.role === 'student' && !user.profilePic;
+  // Profile details are optional until the student wants a certificate, so
+  // this is a gentle reminder rather than a blocking step.
+  const showProfileReminder =
+    user.role === 'student' &&
+    (user.missingForCertificate?.length ?? 0) > 0 &&
+    pathname !== '/dashboard/profile';
 
   const getInitials = (name: string) => {
     return name
@@ -150,17 +154,6 @@ export default function DashboardLayout({
 
   return (
     <div className='h-screen bg-zinc-50/50 flex font-sans overflow-hidden'>
-      {needsStudentPhoto && (
-        <RequiredStudentPhotoModal
-          studentName={user.name}
-          onUploaded={(profilePicUrl) => {
-            setUser((prev) =>
-              prev ? { ...prev, profilePic: profilePicUrl } : prev,
-            );
-          }}
-          onLogout={handleLogout}
-        />
-      )}
 
       {/* 1. Sidebar for Desktop (Sleek, Premium Dark slate theme) */}
       <aside className='hidden lg:flex flex-col w-64 bg-[#0A1128] text-zinc-300 border-r border-[#152347] shrink-0 select-none h-full'>
@@ -269,7 +262,7 @@ export default function DashboardLayout({
               <Image
                 src='/logo.png'
                 alt='Canadian Nest School'
-                className='h-13 w-auto object-contain'
+                className='h-10 w-auto object-contain'
                 width={100}
                 height={100}
               />
@@ -364,7 +357,7 @@ export default function DashboardLayout({
               <Image
                 src='/logo.png'
                 alt='Canadian Nest School'
-                className='h-11 w-auto object-contain'
+                className='h-9 sm:h-11 w-auto object-contain'
                 width={100}
                 height={100}
               />
@@ -439,6 +432,23 @@ export default function DashboardLayout({
         {/* Main Nested Dashboard Views */}
         <div className='flex-1 overflow-y-auto'>
           <Suspense fallback={null}><CourseAccessNotice /></Suspense>
+          {showProfileReminder && (
+            <div className='border-b border-amber-200 bg-amber-50'>
+              <div className='container mx-auto px-6 py-3 flex flex-wrap items-center gap-x-4 gap-y-2'>
+                <FiAward className='h-5 w-5 shrink-0 text-amber-600' />
+                <p className='flex-1 min-w-[14rem] text-base font-semibold text-zinc-700'>
+                  Add your photo and certificate name now, so your certificate
+                  is ready the day you finish.
+                </p>
+                <Link
+                  href='/dashboard/profile'
+                  className='text-base font-bold text-[#E61C24] hover:underline underline-offset-4'
+                >
+                  Complete profile →
+                </Link>
+              </div>
+            </div>
+          )}
           {children}
         </div>
       </div>

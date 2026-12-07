@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { Course } from '@/lib/db/models/Course'
-import { getAuthorizedUser } from '@/lib/auth/auth'
+import { getPackModerator } from '@/lib/reviews/moderationAccess'
 import { revalidatePath } from 'next/cache'
 import { moderateReviewPack } from '@/lib/reviews/reviewPack'
 import '@/lib/db/models/InstructorReview'
@@ -11,16 +11,18 @@ export async function POST(request: Request) {
   try {
     await connectToDatabase()
 
-    const user = await getAuthorizedUser(['admin', 'staff'], 'reviews')
-    if (!user) {
-      return NextResponse.json({ error: 'Forbidden: Insufficient permissions.' }, { status: 403 })
-    }
-
     const body = await request.json()
     const { reviewId, status } = body
 
     if (!reviewId || !['approved', 'rejected', 'pending'].includes(status)) {
       return NextResponse.json({ error: 'Invalid parameters provided.' }, { status: 400 })
+    }
+
+    // Admin/staff with 'reviews', or an instructor allowed to moderate
+    // reviews about themselves (My Reviews page).
+    const user = await getPackModerator(String(reviewId))
+    if (!user) {
+      return NextResponse.json({ error: 'Forbidden: Insufficient permissions.' }, { status: 403 })
     }
 
     // Approves/rejects course review + all teacher reviews for that pack together

@@ -35,6 +35,7 @@ import {
 } from 'react-icons/fi';
 import Swal from 'sweetalert2';
 import SecureVideoPlayer from './SecureVideoPlayer';
+import { recordLiveJoin } from '@/lib/attendance/recordJoin';
 
 // Client-safe check: external embeds (YouTube/Vimeo) start with http(s);
 // anything else is treated as a private R2 object key streamed securely.
@@ -699,6 +700,9 @@ export default function CoursePlayerClient({
         ) : currentLesson.liveUrl || currentLesson.videoUrl ? (
           <a
             href={currentLesson.liveUrl || currentLesson.videoUrl}
+            onClick={() => {
+              if (currentLesson.lessonType === 'live') recordLiveJoin(currentLesson.id);
+            }}
             target='_blank'
             rel='noopener noreferrer'
             className={`py-2.5 px-4.5 rounded-lg bg-[#E61C24] hover:bg-[#CC181F] text-white font-bold text-base whitespace-nowrap transition-all transform hover:-translate-y-0.5 shadow-lg shadow-[#E61C24]/15 cursor-pointer inline-flex items-center gap-2 ${isMobile ? 'justify-center w-full' : ''}`}

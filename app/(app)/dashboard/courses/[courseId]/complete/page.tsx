@@ -19,6 +19,7 @@ import {
 } from 'react-icons/fi'
 import Swal from 'sweetalert2'
 import { fetchSession } from '@/lib/client/sessionUser';
+import { handleProfileIncomplete } from '@/lib/certificates/profileGate';
 
 interface InstructorItem {
   id: string
@@ -420,6 +421,7 @@ export default function CourseCompleteReviewPage() {
       const res = await fetch(`/api/certificates/download?courseId=${course.id}`)
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
+        if (await handleProfileIncomplete(data)) return
         if (data.code === 'REVIEWS_REQUIRED' || data.code === 'REVIEWS_REJECTED') {
           setStep(1)
           throw new Error(data.error || 'Please leave reviews before downloading.')

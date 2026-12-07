@@ -20,6 +20,7 @@ import {
 import Swal from 'sweetalert2'
 import { fetchSession } from '@/lib/client/sessionUser';
 import { handleProfileIncomplete } from '@/lib/certificates/profileGate';
+import { CourseCompleteSkeleton } from '@/components/skeletons/student'
 
 interface InstructorItem {
   id: string
@@ -459,14 +460,7 @@ export default function CourseCompleteReviewPage() {
   }
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="flex flex-col items-center gap-4">
-          <div className="h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin" />
-          <p className="text-base font-bold text-zinc-600">Loading completion flow...</p>
-        </div>
-      </div>
-    )
+    return <CourseCompleteSkeleton />
   }
 
   if (!course) {

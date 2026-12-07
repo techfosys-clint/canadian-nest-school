@@ -22,6 +22,7 @@ import {
   FiShoppingBag,
   FiUser,
 } from 'react-icons/fi';
+import { CheckoutSkeleton } from '@/components/skeletons/public';
 
 interface UserSession {
   id: string;
@@ -189,16 +190,7 @@ export default function ShopCheckoutFormClient({ lang }: { lang?: string }) {
   };
 
   if (authLoading || loadingSession) {
-    return (
-      <div className='min-h-screen flex items-center justify-center bg-zinc-50'>
-        <div className='flex flex-col items-center gap-4'>
-          <div className='h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin' />
-          <p className='text-base font-bold text-zinc-600'>
-            {label('Loading Checkout...', 'চেকআউট লোড হচ্ছে...')}
-          </p>
-        </div>
-      </div>
-    );
+    return <CheckoutSkeleton />;
   }
 
   // Guest: show mobile-first auth instead of redirecting to /login

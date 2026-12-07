@@ -25,6 +25,7 @@ import type { CompletionReviewState } from '@/lib/reviews/completionGate';
 import CourseCardBadges from '@/components/dashboard/CourseCardBadges';
 import { fetchSession } from '@/lib/client/sessionUser';
 import { recordLiveJoin } from '@/lib/attendance/recordJoin';
+import { DashboardHomeSkeleton } from '@/components/skeletons/student';
 
 interface UserSession {
   id: string;
@@ -554,16 +555,7 @@ export default function StudentDashboard() {
   }, 0);
 
   if (loading) {
-    return (
-      <div className='min-h-screen flex items-center justify-center bg-[#f8f9fc]'>
-        <div className='flex flex-col items-center gap-4'>
-          <div className='h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin' />
-          <p className='text-base font-bold text-zinc-650'>
-            Loading Student Space...
-          </p>
-        </div>
-      </div>
-    );
+    return <DashboardHomeSkeleton />;
   }
 
   if (!user) return null;

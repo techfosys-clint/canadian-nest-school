@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { FiPlus, FiEdit, FiTrash2, FiVideo, FiRadio, FiEye, FiHelpCircle } from 'react-icons/fi'
 import Swal from 'sweetalert2'
+import { TableRows } from '@/components/skeletons/primitives'
 
 interface CourseOption {
   id: string
@@ -163,10 +164,7 @@ export default function LessonsPageClient({ courses }: { courses: CourseOption[]
       {selectedCourseId && (
         <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
           {loading ? (
-            <div className="p-16 text-center">
-              <div className="h-10 w-10 border-2 border-[#E61C24] border-t-transparent rounded-full animate-spin mx-auto" />
-              <p className="text-base font-semibold text-slate-400 mt-4">Loading syllabus...</p>
-            </div>
+            <TableRows rows={6} cols={4} />
           ) : lessons.length === 0 ? (
             <div className="p-16 text-center space-y-4">
               <FiVideo className="h-10 w-10 text-slate-300 mx-auto" />

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import React, { useEffect, useState } from 'react'
 import { FiAlertCircle, FiArrowLeft, FiAward, FiStar } from 'react-icons/fi'
 import { fetchSession } from '@/lib/client/sessionUser';
+import { NewReviewSkeleton } from '@/components/skeletons/student'
 
 interface CourseItem {
   id: string
@@ -104,11 +105,7 @@ export default function NewReviewPage() {
   }, [router])
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[50vh]">
-        <div className="h-10 w-10 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin" />
-      </div>
-    )
+    return <NewReviewSkeleton />
   }
 
   return (

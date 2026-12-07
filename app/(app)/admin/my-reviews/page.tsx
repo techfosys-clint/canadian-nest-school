@@ -14,6 +14,7 @@ import {
   FiUser,
 } from 'react-icons/fi'
 import { formatBdDate } from '@/lib/bdTime'
+import { AdminReviewListSkeleton } from '@/components/skeletons/admin'
 
 type ReviewStatus = 'pending' | 'approved' | 'rejected'
 
@@ -169,14 +170,7 @@ export default function TeacherMyReviewsPage() {
   const formatDate = (dateStr: string) => formatBdDate(dateStr)
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="flex flex-col items-center gap-4">
-          <div className="h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin" />
-          <p className="text-base font-bold text-slate-600">Loading your reviews...</p>
-        </div>
-      </div>
-    )
+    return <AdminReviewListSkeleton />
   }
 
   return (

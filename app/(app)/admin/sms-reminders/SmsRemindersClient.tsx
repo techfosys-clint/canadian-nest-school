@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { FiCheck, FiMessageSquare } from 'react-icons/fi'
 import Swal from 'sweetalert2'
+import { AdminFormSkeleton } from '@/components/skeletons/admin'
 
 export default function SmsRemindersClient() {
   const [loading, setLoading] = useState(true)
@@ -75,11 +76,7 @@ export default function SmsRemindersClient() {
   }
 
   if (loading) {
-    return (
-      <div className='container mx-auto px-6 py-12 text-base text-slate-500'>
-        Loading SMS settings…
-      </div>
-    )
+    return <AdminFormSkeleton />
   }
 
   return (

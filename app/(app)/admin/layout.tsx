@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { AdminShellSkeleton } from '@/components/skeletons/admin';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
@@ -528,16 +529,7 @@ export default function AdminLayout({
   };
 
   if (loading) {
-    return (
-      <div className='min-h-screen flex items-center justify-center bg-slate-50'>
-        <div className='flex flex-col items-center gap-4'>
-          <div className='h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin' />
-          <p className='text-base font-bold text-slate-500'>
-            Verifying Admin Access...
-          </p>
-        </div>
-      </div>
-    );
+    return <AdminShellSkeleton pathname={pathname} />;
   }
 
   if (isPublicAdminRoute) {

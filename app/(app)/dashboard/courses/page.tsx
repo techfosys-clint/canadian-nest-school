@@ -11,6 +11,7 @@ import { fetchReviewGatesForCourses } from '@/lib/certificates/downloadClient';
 import type { CompletionReviewState } from '@/lib/reviews/completionGate';
 import CourseCardBadges from '@/components/dashboard/CourseCardBadges';
 import { fetchSession } from '@/lib/client/sessionUser';
+import { MyCoursesSkeleton } from '@/components/skeletons/student';
 
 interface UserSession {
   id: string;
@@ -218,16 +219,7 @@ export default function MyCoursesPage() {
   };
 
   if (loading) {
-    return (
-      <div className='flex items-center justify-center min-h-[60vh]'>
-        <div className='flex flex-col items-center gap-4'>
-          <div className='h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin' />
-          <p className='text-base font-bold text-zinc-650'>
-            Loading courses...
-          </p>
-        </div>
-      </div>
-    );
+    return <MyCoursesSkeleton />;
   }
 
   if (!user) return null;

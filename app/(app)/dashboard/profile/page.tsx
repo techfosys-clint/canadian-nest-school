@@ -16,6 +16,7 @@ import {
 import Swal from 'sweetalert2';
 import { isValidBdPhone, normalizePhone } from '@/lib/phone';
 import { clearSessionCache } from '@/lib/client/sessionUser';
+import { ProfileSkeleton } from '@/components/skeletons/student';
 
 const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -328,16 +329,7 @@ export default function StudentProfile() {
   };
 
   if (loading) {
-    return (
-      <div className='min-h-screen flex items-center justify-center bg-zinc-50/50'>
-        <div className='flex flex-col items-center gap-4'>
-          <div className='h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin' />
-          <p className='text-base font-bold text-zinc-600'>
-            Loading profile data...
-          </p>
-        </div>
-      </div>
-    );
+    return <ProfileSkeleton />;
   }
 
   if (!user) return null;

@@ -14,6 +14,7 @@ import Swal from 'sweetalert2';
 import { fetchSession } from '@/lib/client/sessionUser';
 import { recordLiveJoin } from '@/lib/attendance/recordJoin';
 import { liveClassPhase, orderLiveClasses } from '@/lib/liveClasses/order';
+import { LiveClassesSkeleton } from '@/components/skeletons/student';
 
 interface UserSession {
   id: string;
@@ -109,16 +110,7 @@ export default function LiveClassesPage() {
   };
 
   if (loading) {
-    return (
-      <div className='flex items-center justify-center min-h-[60vh]'>
-        <div className='flex flex-col items-center gap-4'>
-          <div className='h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin' />
-          <p className='text-base font-bold text-zinc-600'>
-            Loading Live Classes...
-          </p>
-        </div>
-      </div>
-    );
+    return <LiveClassesSkeleton />;
   }
 
   if (!user) return null;

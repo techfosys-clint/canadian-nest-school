@@ -24,6 +24,7 @@ import {
 } from 'react-icons/fi';
 import Swal from 'sweetalert2';
 import { fetchSession } from '@/lib/client/sessionUser';
+import { StudentShellSkeleton } from '@/components/skeletons/student';
 
 interface UserSession {
   id: string;
@@ -93,16 +94,7 @@ export default function DashboardLayout({
   };
 
   if (loading) {
-    return (
-      <div className='min-h-screen flex items-center justify-center bg-zinc-50'>
-        <div className='flex flex-col items-center gap-4'>
-          <div className='h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin' />
-          <p className='text-base font-bold text-zinc-600'>
-            Loading Student Portal...
-          </p>
-        </div>
-      </div>
-    );
+    return <StudentShellSkeleton pathname={pathname} />;
   }
 
   if (!user) return null;

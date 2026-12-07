@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { FiCreditCard } from 'react-icons/fi';
 import { fetchSession } from '@/lib/client/sessionUser';
+import { PaymentsSkeleton } from '@/components/skeletons/student';
 
 type PaymentRow = {
   id: string;
@@ -67,16 +68,7 @@ export default function PaymentHistoryPage() {
   }, [router]);
 
   if (loading) {
-    return (
-      <div className='flex items-center justify-center min-h-[60vh]'>
-        <div className='flex flex-col items-center gap-4'>
-          <div className='h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin' />
-          <p className='text-base font-bold text-zinc-600'>
-            Loading payment history…
-          </p>
-        </div>
-      </div>
-    );
+    return <PaymentsSkeleton />;
   }
 
   return (

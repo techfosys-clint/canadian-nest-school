@@ -17,6 +17,7 @@ import {
   FiRadio,
 } from 'react-icons/fi';
 import { recordLiveJoin } from '@/lib/attendance/recordJoin';
+import { StudyHubSkeleton } from '@/components/skeletons/student';
 
 interface UserSession {
   id: string;
@@ -82,16 +83,7 @@ export default function StudyHubPage() {
   const { featuredLiveClass, now } = useFeaturedLiveClass(webinars);
 
   if (loading) {
-    return (
-      <div className='flex items-center justify-center min-h-[60vh]'>
-        <div className='flex flex-col items-center gap-4'>
-          <div className='h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin' />
-          <p className='text-base font-bold text-zinc-650'>
-            Loading Study Hub...
-          </p>
-        </div>
-      </div>
-    );
+    return <StudyHubSkeleton />;
   }
 
   if (!user) return null;

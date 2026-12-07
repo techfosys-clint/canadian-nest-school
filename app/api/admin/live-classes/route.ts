@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { Lesson } from '@/lib/db/models/Lesson'
 import { Course } from '@/lib/db/models/Course'
+import { Batch } from '@/lib/db/models/Batch'
 import { getAuthorizedUser } from '@/lib/auth/auth'
 
 export async function GET() {
@@ -29,8 +30,19 @@ export async function GET() {
       .sort({ liveDate: 1 })
       .lean()
 
-    const serializedLessons = (liveLessons as any[]).flatMap(listLiveDeliveries).sort((a, b) => Number(a.liveDate) - Number(b.liveDate)).map((l: any) => ({
+    const deliveries = (liveLessons as any[]).flatMap(listLiveDeliveries)
+    const batchIds = [...new Set(deliveries.map((d: any) => d.deliveryBatchId).filter(Boolean))]
+    const batches = batchIds.length
+      ? await Batch.find({ _id: { $in: batchIds } }).select('name').lean()
+      : []
+    const batchNames = new Map((batches as any[]).map((b) => [String(b._id), b.name as string]))
+
+    const serializedLessons = deliveries.sort((a, b) => Number(a.liveDate) - Number(b.liveDate)).map((l: any) => ({
       id: l.deliveryBatchId ? `${l._id}-${l.deliveryBatchId}` : l._id.toString(),
+      courseId: String(l.course?._id ?? l.course),
+      batchId: l.deliveryBatchId ? String(l.deliveryBatchId) : null,
+      batchName: l.deliveryBatchId ? batchNames.get(String(l.deliveryBatchId)) || 'Batch' : null,
+      order: typeof l.order === 'number' ? l.order : null,
       title: l.title,
       slug: l.slug,
       courseTitle: l.course?.title || 'Unknown Course',

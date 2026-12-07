@@ -12,6 +12,8 @@ import {
 } from 'react-icons/fi';
 import Swal from 'sweetalert2';
 import { fetchSession } from '@/lib/client/sessionUser';
+import { recordLiveJoin } from '@/lib/attendance/recordJoin';
+import { liveClassPhase, orderLiveClasses } from '@/lib/liveClasses/order';
 
 interface UserSession {
   id: string;
@@ -22,6 +24,9 @@ interface UserSession {
 
 interface LiveWebinar {
   id: string;
+  lessonId?: string;
+  courseId?: string;
+  batchId?: string | null;
   title: string;
   slug: string;
   courseTitle: string;
@@ -37,6 +42,8 @@ export default function LiveClassesPage() {
   const [loading, setLoading] = useState(true);
   const [webinars, setWebinars] = useState<LiveWebinar[]>([]);
   const [filter, setFilter] = useState<'all' | 'upcoming' | 'ended'>('all');
+  // Students in more than one course pick which course's classes to see.
+  const [courseFilter, setCourseFilter] = useState('');
 
   // Ticking clock so countdowns update and join links unlock exactly on time
   const [nowTs, setNowTs] = useState(() => Date.now());
@@ -117,14 +124,23 @@ export default function LiveClassesPage() {
   if (!user) return null;
 
   const now = nowTs;
-  const filtered = webinars.filter((w) => {
-    if (filter === 'all') return true;
-    const ts = w.liveDate ? new Date(w.liveDate).getTime() : 0;
-    return filter === 'upcoming' ? ts > now : ts <= now;
-  });
+  const courseOptions = [
+    ...new Map(
+      webinars.map((w) => [w.courseId || w.courseTitle, w.courseTitle]),
+    ).entries(),
+  ];
+  const inCourse = webinars.filter(
+    (w) => !courseFilter || (w.courseId || w.courseTitle) === courseFilter,
+  );
+  // Upcoming (soonest first), then ended (latest first), then classes
+  // without a date yet. "Ended" never includes classes with no date.
+  const filtered = orderLiveClasses(
+    inCourse.filter((w) => filter === 'all' || liveClassPhase(w, now) === filter),
+    now,
+  );
 
-  const upcomingCount = webinars.filter(
-    (w) => w.liveDate && new Date(w.liveDate).getTime() > now,
+  const upcomingCount = inCourse.filter(
+    (w) => liveClassPhase(w, now) === 'upcoming',
   ).length;
 
   return (
@@ -169,6 +185,7 @@ export default function LiveClassesPage() {
       </div>
 
       {/* Filter Tabs */}
+      <div className='flex flex-wrap items-center gap-3'>
       <div className='flex items-center gap-2 bg-white border border-zinc-200 rounded-lg p-1.5 w-fit shadow-sm'>
         {(['all', 'upcoming', 'ended'] as const).map((tab) => (
           <button
@@ -187,6 +204,24 @@ export default function LiveClassesPage() {
                 : 'Ended'}
           </button>
         ))}
+      </div>
+      {courseOptions.length > 1 && (
+        <label className='flex items-center gap-2 text-base font-semibold text-zinc-600'>
+          <span className='sr-only sm:not-sr-only'>Course</span>
+          <select
+            value={courseFilter}
+            onChange={(e) => setCourseFilter(e.target.value)}
+            className='rounded-lg border border-zinc-200 bg-white px-3 py-2.5 text-base font-semibold text-zinc-800 shadow-sm'
+          >
+            <option value=''>All my courses</option>
+            {courseOptions.map(([id, title]) => (
+              <option key={id} value={id}>
+                {title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       </div>
 
       {/* Classes Grid */}
@@ -208,6 +243,15 @@ export default function LiveClassesPage() {
               ? new Date(webinar.liveDate)
               : null;
             const isUpcoming = dateObj ? dateObj.getTime() > now : false;
+            const phase = liveClassPhase(webinar, now);
+            const statusLabel =
+              phase === 'unscheduled'
+                ? 'Not scheduled'
+                : phase === 'ended'
+                  ? 'Ended'
+                  : isUpcoming
+                    ? 'Upcoming'
+                    : 'Live now';
 
             const formattedDate = dateObj
               ? dateObj.toLocaleString('en-BD', {
@@ -257,7 +301,7 @@ export default function LiveClassesPage() {
                       <span
                         className={`h-1.5 w-1.5 rounded-full ${isUpcoming ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-400'}`}
                       />
-                      {isUpcoming ? 'Upcoming' : 'Ended'}
+                      {statusLabel}
                     </span>
                     <span
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold uppercase tracking-wider border ${platformColor}`}
@@ -317,6 +361,7 @@ export default function LiveClassesPage() {
                     {webinar.liveUrl && !isUpcoming && (
                       <a
                         href={webinar.liveUrl}
+                        onClick={() => recordLiveJoin(webinar.lessonId)}
                         target='_blank'
                         rel='noopener noreferrer'
                         className='flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-base font-bold transition-all border bg-zinc-50 hover:bg-zinc-100 border-zinc-200 text-zinc-600'

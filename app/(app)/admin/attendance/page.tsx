@@ -140,6 +140,11 @@ export default function AttendanceAdminPage() {
               const studentId = typeof rec.student === 'object' ? rec.student._id : rec.student
               recordMap[studentId] = rec.status
             })
+            // A log started by students pressing "Join" lists only those who
+            // joined; everyone else on the roster did not.
+            selectedBatch?.students?.forEach(student => {
+              if (!recordMap[student._id]) recordMap[student._id] = 'absent'
+            })
             setAttendanceRecords(recordMap)
           } else {
             // Initialize fresh sheet: all students default to "present"
@@ -239,7 +244,7 @@ export default function AttendanceAdminPage() {
           Instructor Attendance Log
         </h1>
         <p className="text-base font-semibold text-slate-400 mt-1">
-          Select an active intake batch, specify the class date, and record student attendance.
+          Select an active intake batch, specify the class date, and record student attendance. Students who press &ldquo;Join&rdquo; on a live class are marked present automatically; you can still change it here.
         </p>
       </div>
 

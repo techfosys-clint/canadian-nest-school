@@ -1,10 +1,13 @@
 import mongoose, { Schema, Document } from 'mongoose'
 
 export interface IStudent extends Document {
-  email: string
+  /** Optional: students sign up with mobile + OTP + password only. */
+  email?: string
   password?: string
   name: string
   phone: string
+  /** Name printed on certificates (English, full). Asked for at certificate time. */
+  certificateName?: string
   /** Lifelong permanent roll number, e.g. CNS-2026-0001 */
   studentId?: string
   profilePic?: mongoose.Types.ObjectId | string
@@ -19,10 +22,13 @@ export interface IStudent extends Document {
 
 const StudentSchema = new Schema<IStudent>(
   {
-    email: { type: String, required: true, unique: true, lowercase: true },
+    // Unique only among students who actually have an email. The partial
+    // filter keeps many email-less students from colliding on a null value.
+    email: { type: String, lowercase: true, trim: true },
     password: { type: String }, // Hashed password
     name: { type: String, required: true },
     phone: { type: String, required: true },
+    certificateName: { type: String, trim: true },
     studentId: {
       type: String,
       unique: true,
@@ -39,11 +45,21 @@ const StudentSchema = new Schema<IStudent>(
   { collection: 'students', timestamps: true }
 )
 
+StudentSchema.index(
+  { email: 1 },
+  {
+    name: 'email_unique_when_present',
+    unique: true,
+    partialFilterExpression: { email: { $type: 'string' } },
+  },
+)
+
 // Clear cached model in dev if studentId path is missing
 if (
   mongoose.models.Student &&
   (!mongoose.models.Student.schema.paths.studentId ||
-    !mongoose.models.Student.schema.paths.sessionVersion)
+    !mongoose.models.Student.schema.paths.sessionVersion ||
+    !mongoose.models.Student.schema.paths.certificateName)
 ) {
   delete mongoose.models.Student
 }

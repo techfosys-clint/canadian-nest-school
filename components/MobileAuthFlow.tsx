@@ -10,7 +10,6 @@ import {
   FiEye,
   FiEyeOff,
   FiLock,
-  FiMail,
   FiPhone,
   FiUser,
 } from 'react-icons/fi';
@@ -18,7 +17,7 @@ import {
 export interface MobileAuthUser {
   id: string;
   name: string;
-  email: string;
+  email?: string;
   phone?: string;
   role: string;
 }
@@ -71,7 +70,6 @@ export default function MobileAuthFlow({
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showRegPassword, setShowRegPassword] = useState(false);
@@ -94,7 +92,7 @@ export default function MobileAuthFlow({
       event_id: generateEventId(),
       user_data: {
         user_id: user.id,
-        email: user.email,
+        email: user.email || '',
         phone_number: user.phone || '',
         first_name: user.name ? user.name.split(' ')[0] : '',
         last_name:
@@ -112,7 +110,6 @@ export default function MobileAuthFlow({
     setPassword('');
     setOtp('');
     setName('');
-    setEmail('');
     setRegPassword('');
     setCountdown(0);
     setError(null);
@@ -251,12 +248,12 @@ export default function MobileAuthFlow({
     setError(null);
     setSuccess(null);
 
-    if (!name.trim() || !email.trim() || !regPassword) {
-      setError('Please fill in your name, email, and password.');
+    if (!name.trim() || !regPassword) {
+      setError(t('Please enter the student’s name and a password.', 'শিক্ষার্থীর নাম ও একটি পাসওয়ার্ড দিন।'));
       return;
     }
     if (regPassword.length < 6) {
-      setError('Password must be at least 6 characters long.');
+      setError(t('Password must be at least 6 characters long.', 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'));
       return;
     }
 
@@ -267,7 +264,6 @@ export default function MobileAuthFlow({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: name.trim(),
-          email: email.trim(),
           password: regPassword,
           phone: phone.trim(),
           role: 'student',
@@ -279,11 +275,12 @@ export default function MobileAuthFlow({
         throw new Error(regData.error || 'Registration failed.');
       }
 
-      const loginEmail = regData.user?.email || email.trim();
+      // The login route accepts a phone number in the `email` field.
+      const loginId = regData.user?.phone || phone.trim();
       const loginRes = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: loginEmail, password: regPassword }),
+        body: JSON.stringify({ email: loginId, password: regPassword }),
       });
       const loginData = await readJson(loginRes);
 
@@ -329,7 +326,7 @@ export default function MobileAuthFlow({
     register: {
       title: t('Complete student account', 'শিক্ষার্থীর অ্যাকাউন্ট সম্পূর্ণ করুন'),
       description:
-        t('Enter the student’s details to finish creating the account.', 'অ্যাকাউন্ট তৈরি করতে শিক্ষার্থীর তথ্য দিন।'),
+        t('Just a name and a password. Everything else can wait until later.', 'শুধু নাম আর একটি পাসওয়ার্ড দিন। বাকি তথ্য পরে দিলেও চলবে।'),
     },
   };
 
@@ -539,34 +536,14 @@ export default function MobileAuthFlow({
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Student's full name"
+                placeholder={t("Student's name", 'শিক্ষার্থীর নাম')}
                 autoComplete='name'
                 className={inputClass}
               />
             </div>
             <p className='text-base font-semibold text-zinc-500'>
-              Use the learner’s name, not the parent’s.
+              {t('Use the learner’s name, not the parent’s.', 'অভিভাবকের নয়, শিক্ষার্থীর নাম লিখুন।')}
             </p>
-          </div>
-
-          <div className='space-y-1.5'>
-            <label className='text-base font-bold text-zinc-700'>
-              {t('Student Email', 'শিক্ষার্থীর ইমেইল')}
-            </label>
-            <div className='relative'>
-              <span className='absolute inset-y-0 left-0 pl-3.5 flex items-center text-zinc-400'>
-                <FiMail className='h-5 w-5' />
-              </span>
-              <input
-                type='email'
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder='student@example.com'
-                autoComplete='email'
-                className={inputClass}
-              />
-            </div>
           </div>
 
           <div className='space-y-1.5'>

@@ -21,6 +21,7 @@ import {
 } from 'react-icons/fi';
 import Swal from 'sweetalert2';
 import { formatBdDate } from '@/lib/bdTime';
+import { handleProfileIncomplete } from '@/lib/certificates/profileGate';
 
 interface CertificateItem {
   id: string;
@@ -100,6 +101,7 @@ export default function MyCertificatesPage() {
       );
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
+        if (await handleProfileIncomplete(data)) return;
         if (data.code === 'COURSE_INCOMPLETE') {
           throw new Error(
             data.error ||

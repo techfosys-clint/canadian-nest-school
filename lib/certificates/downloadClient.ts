@@ -6,6 +6,7 @@ import {
   hasSubmittedRequiredReviews,
   type CompletionReviewState,
 } from '@/lib/reviews/completionGate'
+import { handleProfileIncomplete } from '@/lib/certificates/profileGate'
 
 type DownloadOpts = {
   courseId: string
@@ -63,6 +64,7 @@ export async function downloadCourseCertificate(
     const res = await fetch(`/api/certificates/download?courseId=${courseId}`)
     if (!res.ok) {
       const data = await res.json().catch(() => ({}))
+      if (await handleProfileIncomplete(data)) return 'error'
       if (data.code === 'COURSE_INCOMPLETE') {
         await Swal.fire({
           icon: 'info',

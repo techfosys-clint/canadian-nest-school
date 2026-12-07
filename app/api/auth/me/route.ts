@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { missingForCertificate } from '@/lib/students/profileCompletion'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { getLearningSession } from '@/lib/auth/learningSession'
 
@@ -50,6 +51,13 @@ export async function GET() {
       profilePic: profilePicUrl,
       role: role,
       permissions: 'permissions' in verifiedDoc ? verifiedDoc.permissions || [] : [],
+      ...(role === 'student'
+        ? {
+            certificateName:
+              'certificateName' in verifiedDoc ? verifiedDoc.certificateName || '' : '',
+            missingForCertificate: missingForCertificate(verifiedDoc as { certificateName?: string; profilePic?: unknown }),
+          }
+        : {}),
     }
 
     return NextResponse.json(

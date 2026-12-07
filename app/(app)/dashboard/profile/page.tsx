@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  FiAward,
   FiCamera,
   FiLock,
   FiMail,
@@ -22,11 +23,15 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 interface UserProfile {
   id: string;
   name: string;
-  email: string;
+  email?: string;
   phone?: string;
   profilePic?: string | null;
   role: string;
+  certificateName?: string;
+  missingForCertificate?: ('certificateName' | 'photo')[];
 }
+
+const CERTIFICATE_NAME_PATTERN = /^[A-Za-z][A-Za-z .'-]{1,79}$/;
 
 export default function StudentProfile() {
   const router = useRouter();
@@ -39,6 +44,10 @@ export default function StudentProfile() {
   // Form fields
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [certificateName, setCertificateName] = useState('');
+  // Arrived from a certificate download that needs these details first.
+  const [forCertificate, setForCertificate] = useState(false);
   // Phone change: the new number must be confirmed with an SMS code.
   const [phoneOtp, setPhoneOtp] = useState('');
   const [otpSentTo, setOtpSentTo] = useState<string | null>(null);
@@ -73,6 +82,12 @@ export default function StudentProfile() {
         setUser(data.user);
         setName(data.user.name || '');
         setPhone(data.user.phone || '');
+        setEmail(data.user.email || '');
+        setCertificateName(data.user.certificateName || '');
+        setForCertificate(
+          new URLSearchParams(window.location.search).get('for') ===
+            'certificate',
+        );
         setImagePreview(data.user.profilePic || null);
       } catch (err) {
         console.error('Error loading profile:', err);
@@ -183,6 +198,21 @@ export default function StudentProfile() {
       return;
     }
 
+    const isStudent = user?.role === 'student';
+    if (
+      isStudent &&
+      certificateName.trim() &&
+      !CERTIFICATE_NAME_PATTERN.test(certificateName.trim())
+    ) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Certificate Name',
+        text: 'Write the certificate name in English letters only (e.g. Nusrat Jahan).',
+        confirmButtonColor: '#E61C24',
+      });
+      return;
+    }
+
     if (!enteredPhone) {
       Swal.fire({
         icon: 'error',
@@ -248,6 +278,9 @@ export default function StudentProfile() {
           profilePic: imageFile,
           currentPassword: currentPassword || undefined,
           newPassword: newPassword || undefined,
+          ...(user?.role === 'student'
+            ? { certificateName: certificateName.trim(), email: email.trim() }
+            : {}),
         }),
       });
 
@@ -267,9 +300,16 @@ export default function StudentProfile() {
         setNewPassword('');
         setConfirmNewPassword('');
 
-        // Reload page to propagate changes to both layouts
+        // Back to certificates once the missing details are in; otherwise
+        // reload so both layouts pick up the changes.
+        const nowComplete =
+          (data.user?.missingForCertificate?.length ?? 0) === 0;
         setTimeout(() => {
-          window.location.reload();
+          if (forCertificate && nowComplete) {
+            window.location.href = '/dashboard/certificates';
+          } else {
+            window.location.reload();
+          }
         }, 1500);
       } else {
         throw new Error(data.error || 'Failed to update profile.');
@@ -325,6 +365,33 @@ export default function StudentProfile() {
           Manage your account details, password, and profile photo.
         </p>
       </div>
+
+      {user.role === 'student' &&
+        (user.missingForCertificate?.length ?? 0) > 0 && (
+          <div
+            className={`mb-8 rounded-lg border p-5 flex gap-3 ${forCertificate ? 'border-[#E61C24]/40 bg-[#E61C24]/5' : 'border-amber-200 bg-amber-50'}`}
+          >
+            <FiAward className='h-6 w-6 shrink-0 text-[#E61C24] mt-0.5' />
+            <div>
+              <p className='text-base font-bold text-zinc-800'>
+                {forCertificate
+                  ? 'One step left before your certificate'
+                  : 'Needed only for your certificate'}
+              </p>
+              <p className='text-base text-zinc-600 mt-1'>
+                Please add{' '}
+                {user
+                  .missingForCertificate!.map((field) =>
+                    field === 'photo'
+                      ? 'a student photo'
+                      : 'the name to print on the certificate (in English)',
+                  )
+                  .join(' and ')}
+                . Classes work without it.
+              </p>
+            </div>
+          </div>
+        )}
 
       {/* Main Profile Design Layout */}
       <div className='grid grid-cols-1 lg:grid-cols-3 gap-8'>
@@ -421,29 +488,78 @@ export default function StudentProfile() {
               </p>
             </div>
 
-            {/* Email Input (Disabled/Read-only for safety) */}
+            {user.role === 'student' && (
+              <div className='space-y-2'>
+                <label
+                  htmlFor='certificateName'
+                  className='text-base font-bold text-zinc-700 block'
+                >
+                  Name on Certificate (English)
+                </label>
+                <div
+                  className={`relative flex items-center rounded-lg bg-zinc-50 border focus-within:border-[#E61C24]/60 transition-colors ${forCertificate && user.missingForCertificate?.includes('certificateName') ? 'border-[#E61C24]/60' : 'border-zinc-200'}`}
+                >
+                  <FiAward className='absolute left-3.5 h-4.5 w-4.5 text-zinc-400' />
+                  <input
+                    id='certificateName'
+                    type='text'
+                    lang='en'
+                    autoComplete='name'
+                    value={certificateName}
+                    onChange={(e) => setCertificateName(e.target.value)}
+                    placeholder='e.g. Nusrat Jahan'
+                    className='bg-transparent border-none outline-none w-full pl-11 pr-4 py-3.5 text-base font-semibold text-zinc-800 placeholder-zinc-400'
+                  />
+                </div>
+                <p className='text-base font-semibold text-zinc-500 select-none'>
+                  Printed exactly like this on every certificate. Use the
+                  student’s full name in English letters.
+                </p>
+              </div>
+            )}
+
             <div className='space-y-2'>
               <label
                 htmlFor='email'
                 className='text-base font-bold text-zinc-700 block'
               >
-                Student Email
+                Email{' '}
+                {user.role === 'student' && (
+                  <span className='font-normal text-zinc-500'>(optional)</span>
+                )}
               </label>
-              <div className='relative flex items-center rounded-lg bg-zinc-100 border border-zinc-200/80 select-none'>
-                <FiMail className='absolute left-3.5 h-4.5 w-4.5 text-zinc-400' />
-                <input
-                  id='email'
-                  type='email'
-                  disabled
-                  value={user.email}
-                  className='bg-transparent border-none outline-none w-full pl-11 pr-4 py-3.5 text-base font-semibold text-zinc-500 cursor-not-allowed'
-                />
-                <FiLock className='absolute right-3.5 h-4 w-4 text-zinc-400' />
-              </div>
-              <p className='text-base font-semibold text-zinc-400 mt-1 select-none'>
-                Student login email is verified and locked. Contact support to
-                change it.
-              </p>
+              {user.role === 'student' ? (
+                <div className='relative flex items-center rounded-lg bg-zinc-50 border border-zinc-200 focus-within:border-[#E61C24]/60 transition-colors'>
+                  <FiMail className='absolute left-3.5 h-4.5 w-4.5 text-zinc-400' />
+                  <input
+                    id='email'
+                    type='email'
+                    autoComplete='email'
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder='student@example.com'
+                    className='bg-transparent border-none outline-none w-full pl-11 pr-4 py-3.5 text-base font-semibold text-zinc-800 placeholder-zinc-400'
+                  />
+                </div>
+              ) : (
+                <div className='relative flex items-center rounded-lg bg-zinc-100 border border-zinc-200/80 select-none'>
+                  <FiMail className='absolute left-3.5 h-4.5 w-4.5 text-zinc-400' />
+                  <input
+                    id='email'
+                    type='email'
+                    disabled
+                    value={user.email || ''}
+                    className='bg-transparent border-none outline-none w-full pl-11 pr-4 py-3.5 text-base font-semibold text-zinc-500 cursor-not-allowed'
+                  />
+                  <FiLock className='absolute right-3.5 h-4 w-4 text-zinc-400' />
+                </div>
+              )}
+              {user.role === 'student' && (
+                <p className='text-base font-semibold text-zinc-500 select-none'>
+                  For receipts and updates. You always sign in with your
+                  mobile number.
+                </p>
+              )}
             </div>
 
             {/* Phone Number Input */}

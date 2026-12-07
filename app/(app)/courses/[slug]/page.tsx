@@ -1,4 +1,4 @@
-import { courseFee, courseUsesBatches } from '@/lib/subscriptions/billing';
+import { availablePaymentPlans, courseFee, courseUsesBatches } from '@/lib/subscriptions/billing';
 import CourseCertificateSample from '@/components/CourseCertificateSample';
 import CourseTrailerPlayer from '@/components/CourseTrailerPlayer';
 import EnrollButton from '@/components/EnrollButton';
@@ -731,7 +731,8 @@ export default async function CourseDetailPage({ params }: Props) {
                 courseId={course._id.toString()}
                 courseTitle={courseTitle}
                 thumbnail={imageUrl}
-                level={course.level}
+                level={levelLabel}
+                plans={availablePaymentPlans(course)}
                 classCount={lessonCount}
                 courseSlug={course.slug}
                 coursePrice={displayPrice}

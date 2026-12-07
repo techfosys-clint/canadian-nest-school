@@ -10,13 +10,25 @@ import { useRouter } from 'next/navigation';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   FiAlertCircle,
+  FiArrowRight,
   FiCheck,
   FiCheckCircle,
-  FiChevronLeft,
+  FiCreditCard,
+  FiFileText,
+  FiGift,
+  FiHome,
+  FiInfo,
+  FiPhone,
+  FiPlayCircle,
+  FiRepeat,
   FiTag,
+  FiX,
   FiZap,
 } from 'react-icons/fi';
-import { expectedBatchPayments, firstBatchPaymentDue, paymentPlanLabels, type PaymentPlan } from '@/lib/subscriptions/plans';
+import { FaCalendar, FaGraduationCap, FaRegCalendarAlt } from 'react-icons/fa';
+import { MdSignalCellularAlt } from 'react-icons/md';
+import { paymentPlanLabels, paymentPlanLabelsBn, type PaymentPlan } from '@/lib/subscriptions/plans';
+import { quotePlan } from '@/lib/subscriptions/planQuote';
 import Swal from 'sweetalert2';
 
 interface CourseData {
@@ -29,6 +41,8 @@ interface CourseData {
   instructorName: string;
   categoryName: string;
   slug: string;
+  classCount: number;
+  levelLabel: string;
 }
 
 interface OpenBatchInfo {
@@ -46,47 +60,36 @@ interface OpenBatchInfo {
 interface UserSession {
   id: string;
   name: string;
-  email: string;
+  email?: string;
   phone?: string;
   role: string;
 }
-
-/** Months covered by each payment plan (one-time has none). */
-const PLAN_MONTHS: Record<string, number | undefined> = {
-  one_time: undefined,
-  monthly: 1,
-  two_month: 2,
-  quarterly: 3,
-};
 
 export default function CheckoutFormClient({ course, initialSelection }: { course: CourseData; initialSelection: { plan?: string; batch?: string; lang?: string } }) {
   const router = useRouter();
   const bn = initialSelection.lang !== 'en';
   const label = (en: string, bangla: string) => bn ? bangla : en;
   const language = bn ? 'bn-BD' : 'en-BD';
-  const money = (amount: number) => '৳' + amount.toLocaleString(language);
+  const money = (amount: number) => `${amount.toLocaleString(language)}/-`;
   const date = (value: string | Date, time = false) => new Intl.DateTimeFormat(language, {
     timeZone: 'Asia/Dhaka', dateStyle: 'medium', ...(time ? { timeStyle: 'short' } : {}),
   }).format(new Date(value));
+  const count = (value: number) => value.toLocaleString(language);
+  const planName = (type: PaymentPlan['type']) => bn ? paymentPlanLabelsBn[type] : paymentPlanLabels[type];
   const [termsAccepted, setTermsAccepted] = useState(false);
-  // Logged-out visitors sign in first (step 1); the batch and payment
-  // options only appear once they are signed in (step 2). Any plan/batch
-  // passed in the link is kept and preselected after signing in.
-  const [returnedFromSignIn, setReturnedFromSignIn] = useState(false);
-  const stepsBar = useRef<HTMLOListElement>(null);
-  useEffect(() => {
-    if (returnedFromSignIn) stepsBar.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }, [returnedFromSignIn]);
+  // Everyone reviews the order first; signing in happens when they press
+  // "Next step", in a dialog, so the chosen batch and plan stay on screen.
+  const authDialog = useRef<HTMLDialogElement>(null);
+  const scheduleDialog = useRef<HTMLDialogElement>(null);
+  const [scheduleTicked, setScheduleTicked] = useState(false);
+  const [showBatchList, setShowBatchList] = useState(!initialSelection.batch);
+  const [showPlanList, setShowPlanList] = useState(!initialSelection.plan);
+  const [couponOpen, setCouponOpen] = useState(false);
   const [selection, setSelection] = useState(initialSelection);
   const plan = course.plans.find(option => option.type === selection.plan) ??
     (course.plans.length === 1 ? course.plans[0] : undefined);
   const price = plan?.price ?? 0;
   const billingType = plan?.type;
-  const recurringPlans = course.plans.filter(option => PLAN_MONTHS[option.type]);
-  const bestValuePlan = recurringPlans.length > 1
-    ? recurringPlans.reduce((best, option) =>
-        option.price / PLAN_MONTHS[option.type]! < best.price / PLAN_MONTHS[best.type]! ? option : best).type
-    : undefined;
   const isFree = course.plans.length === 1 && course.plans[0].price === 0;
 
   // Auth states
@@ -266,9 +269,17 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
     getSession();
   }, [course.categoryName, course.id, price, course.title, user]);
 
+  // Signing in is a step of checkout, not a stop: carry straight on to
+  // payment so the student doesn't have to press the button again.
   const handleAuthSuccess = (authUser: MobileAuthUser) => {
     setUser(authUser);
-    setReturnedFromSignIn(true);
+    authDialog.current?.close();
+    void handleCompletePurchase(undefined, { user: authUser });
+  };
+
+  const openSchedule = () => {
+    setScheduleTicked(termsAccepted);
+    scheduleDialog.current?.showModal();
   };
 
   // Handle Coupon code verification
@@ -292,7 +303,7 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
       if (res.ok && data.success) {
         setAppliedCoupon(data.coupon);
         setCouponCode(data.coupon.code);
-        setCouponSuccess(`Coupon "${data.coupon.code}" applied successfully!`);
+        setCouponSuccess(label(`Coupon "${data.coupon.code}" applied.`, `"${data.coupon.code}" কুপন প্রয়োগ হয়েছে।`));
       } else {
         throw new Error(data.error || 'Invalid coupon.');
       }
@@ -325,36 +336,43 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
   discountAmount = Math.min(discountAmount, basePrice);
   const finalPrice = Math.max(0, basePrice - discountAmount);
 
-  const periodSuffix =
-    billingType === 'monthly'
-      ? '/mo'
-      : billingType === 'two_month'
-        ? ' / 2 months'
-        : billingType === 'quarterly'
-        ? ' / 3 months'
-        : '';
 
   // Complete course purchase / checkout
-  const handleCompletePurchase = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // `next` carries values set in the same click (terms just accepted, user
+  // just signed in) because React state has not updated yet.
+  const handleCompletePurchase = async (
+    e?: React.FormEvent,
+    next: { termsAccepted?: boolean; user?: UserSession } = {},
+  ) => {
+    e?.preventDefault();
+    const termsOk = next.termsAccepted ?? termsAccepted;
+    const buyer = next.user ?? user;
     setCheckoutError(null);
     setCheckoutSuccess(null);
 
     if (course.requiresBatch && !selectedBatch) {
+      setShowBatchList(true);
       setCheckoutError(
         openBatches.length > 1
-          ? 'Choose the batch you want to join before paying.'
-          : 'Enrollment is closed. No batch join window is open right now. Please check back when the admin opens a batch.',
+          ? label('Choose the batch you want to join.', 'যে ব্যাচে ভর্তি হতে চান সেটি নির্বাচন করুন।')
+          : label('Enrollment is closed. No batch is open for joining right now.', 'এই মুহূর্তে কোনো ব্যাচে ভর্তি খোলা নেই।'),
       );
       return;
     }
 
     if (!plan) {
-      setCheckoutError('Choose a payment option.');
+      setShowPlanList(true);
+      setCheckoutError(label('Choose a payment option.', 'একটি পেমেন্ট বিকল্প বেছে নিন।'));
       return;
     }
-    if (!user) return;
-    if (billingType !== 'one_time' && !termsAccepted) return;
+    if (billingType !== 'one_time' && !termsOk) {
+      openSchedule();
+      return;
+    }
+    if (!buyer) {
+      authDialog.current?.showModal();
+      return;
+    }
     setPurchaseLoading(true);
     try {
       const response = await fetch('/api/enrollments', {
@@ -364,7 +382,7 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
           courseId: course.id,
           batchId: selectedBatch?.id,
           paymentPlan: plan.type,
-          acceptPaymentTerms: termsAccepted,
+          acceptPaymentTerms: termsOk,
           couponCode: appliedCoupon ? appliedCoupon.code : undefined,
         }),
       });
@@ -402,15 +420,15 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
               },
             ],
           },
-          user_data: user
+          user_data: buyer
             ? {
-                user_id: user.id,
-                email: user.email,
-                phone_number: user.phone || '',
-                first_name: user.name ? user.name.split(' ')[0] : '',
+                user_id: buyer.id,
+                email: buyer.email,
+                phone_number: buyer.phone || '',
+                first_name: buyer.name ? buyer.name.split(' ')[0] : '',
                 last_name:
-                  user.name && user.name.includes(' ')
-                    ? user.name.split(' ').slice(1).join(' ')
+                  buyer.name && buyer.name.includes(' ')
+                    ? buyer.name.split(' ').slice(1).join(' ')
                     : '',
                 city: '',
                 country: 'BD',
@@ -436,78 +454,24 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
     }
   };
 
-  const renderCoupon = (placement: 'mobile' | 'desktop') => !isFree && plan && (
-    <div className='border-t border-zinc-100 pt-3'>
-                  <label htmlFor={`checkout-coupon-${placement}`} className='flex items-center gap-2 text-base font-semibold text-zinc-700'>
-                    <FiTag className='text-[#E61C24]' aria-hidden='true' />
-                    {label('Apply Coupon / Promo Code', 'কুপন বা প্রোমো কোড ব্যবহার করুন')}
-                  </label>
-
-                  <div className='mt-3 flex gap-2'>
-                    <input
-                      type='text'
-                      id={`checkout-coupon-${placement}`}
-                      placeholder='e.g. SAVE20'
-                      value={couponCode}
-                      onChange={(e) => {
-                        const next = e.target.value.toUpperCase();
-                        setCouponCode(next);
-                        if (
-                          appliedCoupon &&
-                          next.trim() !== appliedCoupon.code
-                        ) {
-                          setAppliedCoupon(null);
-                          setCouponSuccess('');
-                        }
-                        setCouponError('');
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleApplyCoupon();
-                        }
-                      }}
-                      className='min-w-0 flex-1 px-3.5 py-2.5 rounded-lg border border-zinc-200 focus:border-[#E61C24] outline-none text-base transition-all font-mono font-bold text-zinc-800'
-                    />
-                    {appliedCoupon ? (
-                      <button
-                        type='button'
-                        onClick={handleRemoveCoupon}
-                        className='px-5 rounded-lg border border-zinc-200 hover:border-rose-300 hover:bg-rose-50 text-rose-600 font-bold text-base transition-all cursor-pointer select-none'
-                      >
-                        Remove
-                      </button>
-                    ) : (
-                      <button
-                        type='button'
-                        onClick={handleApplyCoupon}
-                        disabled={couponLoading}
-                        className='px-5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-base transition-all cursor-pointer flex items-center justify-center select-none'
-                      >
-                        {couponLoading ? (
-                          <div className='h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin' />
-                        ) : (
-                          'Apply'
-                        )}
-                      </button>
-                    )}
-                  </div>
-
-                  {couponError && (
-                    <div className='flex items-center gap-1.5 text-rose-500 text-base font-semibold'>
-                      <FiAlertCircle className='h-4.5 w-4.5 shrink-0' />
-                      <span>{couponError}</span>
-                    </div>
-                  )}
-
-                  {couponSuccess && appliedCoupon && (
-                    <div className='flex items-center gap-1.5 text-emerald-600 text-base font-semibold'>
-                      <FiCheck className='h-4.5 w-4.5 shrink-0' />
-                      <span>{couponSuccess}</span>
-                    </div>
-                  )}
-                </div>
-  );
+  const quote = plan && selectedBatch ? quotePlan(plan, selectedBatch) : null;
+  const recurring = !!billingType && billingType !== 'one_time';
+  const paymentCount = quote?.payments.length ?? 1;
+  const installments = label('payments', 'ইন্সটলমেন্ট');
+  const longDate = (value: Date) => new Intl.DateTimeFormat(language, {
+    timeZone: 'Asia/Dhaka', day: 'numeric', month: 'long', year: 'numeric',
+  }).format(value);
+  const dueDay = quote && quote.payments[1]
+    ? Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Dhaka', day: 'numeric' }).format(quote.payments[1]))
+    : null;
+  const interval = billingType === 'two_month' ? 2 : billingType === 'quarterly' ? 3 : 1;
+  const batchDays = selectedBatch
+    ? Math.round((new Date(selectedBatch.endDate).getTime() - new Date(selectedBatch.startDate).getTime()) / (24 * 60 * 60 * 1000))
+    : 0;
+  // Batch and plan come from the enrollment popup; these pickers only show
+  // when a link arrives without them (or the student asks to change one).
+  const pickBatch = course.requiresBatch && (showBatchList || !selectedBatch);
+  const pickPlan = !isFree && (!course.requiresBatch || !!selectedBatch) && (showPlanList || !plan);
 
   if (loadingSession) {
     return (
@@ -515,367 +479,426 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
         <div className='flex flex-col items-center gap-4'>
           <div className='h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin' />
           <p className='text-base font-bold text-zinc-600'>
-            Loading Checkout Workspace...
+            {label('Loading checkout…', 'চেকআউট লোড হচ্ছে…')}
           </p>
         </div>
       </div>
     );
   }
 
+  const coursePath = `${bn ? '' : '/en'}/courses/${course.slug}`;
+
   return (
-    <div className='container mx-auto px-6 pt-28 pb-16'>
-      {/* Back button */}
-      <Link
-        href={`${bn ? '' : '/en'}/courses/${course.slug}`}
-        className='inline-flex items-center gap-2 text-base font-bold text-zinc-500 hover:text-zinc-900 transition-colors mb-8 group'
-      >
-        <FiChevronLeft className='h-5 w-5 transition-transform group-hover:-translate-x-0.5' />
-        <span>{label('Return to Course Page', 'কোর্স পেজে ফিরে যান')}</span>
-      </Link>
+    <>
+    <section className='bg-white pt-28 pb-12'>
+      <div className='container mx-auto px-4 sm:px-6'>
+      <nav aria-label={label('Breadcrumb', 'অবস্থান')} className='mb-8'>
+        <ol className='flex flex-wrap items-center gap-3 text-base text-gray-500'>
+          <li>
+            <Link href={bn ? '/' : '/en'} aria-label={label('Home', 'হোম')} className='hover:text-gray-900'>
+              <FiHome aria-hidden='true' className='h-5 w-5' />
+            </Link>
+          </li>
+          <li aria-hidden='true' className='text-gray-300'>/</li>
+          <li><Link href={coursePath} className='hover:text-gray-900'>{label('Course', 'কোর্স')}</Link></li>
+          <li aria-hidden='true' className='text-gray-300'>/</li>
+          <li aria-current='page'>{label('Checkout', 'চেকআউট')}</li>
+        </ol>
+      </nav>
 
-      <div className='grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start'>
-        {/* LEFT COLUMN: AUTH WORKSPACE OR CHECKOUT BILLING */}
-        <div className='lg:col-span-7 space-y-8'>
-          {(!user || returnedFromSignIn) && enrollmentState !== 'enrolled' && (
-            <ol ref={stepsBar} className='scroll-mt-28 flex flex-wrap items-center gap-x-3 gap-y-2 text-base font-semibold' aria-label={label('Checkout steps', 'ভর্তির ধাপ')}>
-              {[
-                label('Sign in', 'সাইন ইন'),
-                label('Choose batch & plan', 'ব্যাচ ও প্ল্যান বাছাই'),
-                label('Confirm & pay', 'নিশ্চিত করে পেমেন্ট'),
-              ].map((step, index) => {
-                const current = user ? 1 : 0;
-                return (
-                  <li key={step} className='flex items-center gap-2' aria-current={index === current ? 'step' : undefined}>
-                    <span className={`flex h-7 w-7 items-center justify-center rounded-full text-base ${index < current ? 'bg-emerald-600 text-white' : index === current ? 'bg-[#E61C24] text-white' : 'bg-zinc-200 text-zinc-600'}`}>
-                      {index < current ? <FiCheck aria-hidden='true' className='h-4 w-4' /> : (index + 1).toLocaleString(language)}
-                    </span>
-                    <span className={index === current ? 'text-zinc-900' : 'text-zinc-500'}>{step}</span>
-                    {index < 2 && <span aria-hidden='true' className='text-zinc-300'>›</span>}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-          {!user ? (
-            <MobileAuthFlow
-              onSuccess={handleAuthSuccess}
-              heading={label('Sign in to enroll', 'ভর্তি হতে সাইন ইন করুন')}
-              subheading={label('Enter your mobile number. Next, you will choose your batch and payment option.', 'আপনার মোবাইল নম্বর দিন। এরপর ব্যাচ ও পেমেন্টের বিকল্প বেছে নেবেন।')}
-              locale={bn ? 'bn' : 'en'}
-              signUpMethod='checkout_inline'
-            />
-          ) : enrollmentState === 'enrolled' ? (
-            <div className='space-y-4 rounded-lg border border-emerald-200 bg-emerald-50 p-6 text-center'>
-              <FiCheckCircle aria-hidden='true' className='mx-auto h-10 w-10 text-emerald-600' />
-              <h2 className='text-xl font-bold text-zinc-900'>
-                {label("You're already enrolled in this course", 'আপনি ইতিমধ্যে এই কোর্সে ভর্তি আছেন')}
-              </h2>
-              <p className='text-base text-zinc-600'>
-                {label('There is nothing to pay. Continue learning from where you left off.', 'নতুন করে কিছু পরিশোধ করতে হবে না। যেখানে শেষ করেছিলেন সেখান থেকে শেখা চালিয়ে যান।')}
+      {enrollmentState === 'enrolled' ? (
+        <div className='mx-auto max-w-xl space-y-4 rounded-lg border border-emerald-200 bg-emerald-50 p-6 text-center'>
+          <FiCheckCircle aria-hidden='true' className='mx-auto h-10 w-10 text-emerald-600' />
+          <h1 className='text-xl font-bold text-zinc-900'>
+            {label("You're already enrolled in this course", 'আপনি ইতিমধ্যে এই কোর্সে ভর্তি আছেন')}
+          </h1>
+          <p className='text-base text-zinc-600'>
+            {label('There is nothing to pay. Continue learning from where you left off.', 'নতুন করে কিছু পরিশোধ করতে হবে না। যেখানে শেষ করেছিলেন সেখান থেকে শেখা চালিয়ে যান।')}
+          </p>
+          <div className='flex flex-wrap justify-center gap-3'>
+            <Link href={`/courses/${course.slug}/watch`} className='inline-flex items-center gap-2 rounded-lg bg-[#E61C24] px-5 py-3 text-base font-bold text-white hover:bg-[#CC181F]'>
+              <FiZap aria-hidden='true' className='h-5 w-5 fill-white' />
+              {label('Continue learning', 'কোর্স চালিয়ে যান')}
+            </Link>
+            <Link href='/dashboard' className='inline-flex items-center rounded-lg border border-zinc-200 bg-white px-5 py-3 text-base font-semibold text-zinc-700 hover:border-zinc-300'>
+              {label('Go to dashboard', 'ড্যাশবোর্ডে যান')}
+            </Link>
+          </div>
+        </div>
+      ) : (
+      <form onSubmit={handleCompletePurchase} className='grid grid-cols-1 items-start gap-12 lg:grid-cols-2'>
+        {/* LEFT: course details */}
+        <div className='min-w-0'>
+          <h1 className='text-lg font-bold'>{label('Course details', 'কোর্স ডিটেইলস')}</h1>
+          <div className='mt-2 flex flex-col gap-6 rounded-lg border border-slate-200 p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-6 xl:gap-8 xl:p-8'>
+            <div className='relative aspect-[7/4] w-full shrink-0 overflow-hidden rounded-lg bg-slate-50 sm:w-44 xl:w-56'>
+              <Image
+                src={course.imageUrl || '/logo.png'}
+                alt={course.imageUrl ? course.title : 'Canadian Nest School'}
+                className={course.imageUrl ? 'object-cover' : 'object-contain p-6'}
+                fill
+                sizes='(min-width: 640px) 14rem, 100vw'
+              />
+            </div>
+            <div className='min-w-0 space-y-2'>
+              {selectedBatch && (
+                <span className='inline-block rounded-md bg-yellow-50 px-2 py-1 text-base font-medium text-yellow-800'>{selectedBatch.name}</span>
+              )}
+              <p className='text-lg'>{course.title}</p>
+              {!!course.classCount && (
+                <p className='flex items-center gap-2'>
+                  <FiPlayCircle aria-hidden='true' className='h-5 w-5 shrink-0' />
+                  {count(course.classCount)} {label('classes', 'টি ক্লাস')}
+                </p>
+              )}
+              <p className='flex items-center gap-2'>
+                <MdSignalCellularAlt aria-hidden='true' className='h-5 w-5 shrink-0' />
+                {course.levelLabel}
               </p>
-              <div className='flex flex-wrap justify-center gap-3'>
-                <Link
-                  href={`/courses/${course.slug}/watch`}
-                  className='inline-flex items-center gap-2 rounded-lg bg-[#E61C24] px-5 py-3 text-base font-bold text-white hover:bg-[#CC181F]'
-                >
-                  <FiZap aria-hidden='true' className='h-5 w-5 fill-white' />
-                  {label('Continue learning', 'কোর্স চালিয়ে যান')}
-                </Link>
-                <Link
-                  href='/dashboard'
-                  className='inline-flex items-center rounded-lg border border-zinc-200 bg-white px-5 py-3 text-base font-semibold text-zinc-700 hover:border-zinc-300'
-                >
-                  {label('Go to dashboard', 'ড্যাশবোর্ডে যান')}
-                </Link>
-              </div>
             </div>
-          ) : enrollmentState === 'checking' ? (
-            <p className='rounded-lg border border-zinc-200 bg-white p-6 text-base font-semibold text-zinc-500'>
-              {label('Checking your enrollment…', 'আপনার ভর্তির তথ্য যাচাই করা হচ্ছে…')}
+          </div>
+
+          {checkoutError && (
+            <p role='alert' className='mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3.5 text-base font-semibold text-rose-700'>
+              {checkoutError}
             </p>
-          ) : (
-            <div className='space-y-6'>
-              <form onSubmit={handleCompletePurchase} className='space-y-6'>
-                {checkoutError && (
-                  <div className='p-3.5 bg-rose-50 border border-rose-105 rounded-lg text-rose-650 font-semibold text-base'>
-                    {checkoutError}
-                  </div>
-                )}
+          )}
 
-                {checkoutSuccess && (
-                  <div className='p-4 bg-emerald-50 border border-emerald-150 rounded-lg text-emerald-800 text-center flex flex-col items-center gap-2'>
-                    <FiCheckCircle className='h-7 w-7 text-emerald-500 animate-bounce' />
-                    <span className='font-bold text-lg leading-tight'>
-                      Purchase Confirmed!
-                    </span>
-                    <span className='text-base font-semibold text-emerald-700 leading-relaxed'>
-                      {checkoutSuccess}
-                    </span>
-                    <span className='text-zinc-500 text-base font-semibold mt-1 animate-pulse'>
-                      Redirecting you to active learning space...
-                    </span>
-                  </div>
-                )}
-
-                {course.requiresBatch && (
-                  <div className='space-y-3 border border-zinc-200/80 rounded-lg p-4 bg-zinc-50'>
-                    {batchesLoading ? (
-                      <p className='text-base font-semibold text-zinc-500'>
-                        Checking batch availability…
-                      </p>
-                    ) : openBatches.length === 0 ? (
-                      <p className='text-base font-semibold text-rose-600'>
-                        Enrollment is closed. No batch join window is open
-                        right now.
-                      </p>
-                    ) : (
-                      <>
-                        <p className='text-base font-bold text-zinc-800'>
-                          {openBatches.length > 1
-                            ? label('Choose your batch', 'ব্যাচ নির্বাচন করুন')
-                            : label('Joining', 'নির্বাচিত ব্যাচ')}
-                        </p>
-                        <div className='space-y-2'>
-                          {openBatches.map((batch) => {
-                            const selected = batch.id === selectedBatchId;
-                            return (
-                              <label
-                                key={batch.id}
-                                className={`flex items-start justify-between gap-3 rounded-lg border p-4 cursor-pointer focus-within:ring-2 focus-within:ring-red-200 ${
-                                  selected
-                                    ? 'border-[#E61C24]/60 bg-red-50'
-                                    : 'border-zinc-200/80 bg-white'
-                                }`}
-                              >
-                                <input
-                                  type='radio'
-                                  name='checkout-batch'
-                                  value={batch.id}
-                                  checked={selected}
-                                  onChange={() => { setSelectedBatchId(batch.id); setTermsAccepted(false); }}
-                                  className='sr-only'
-                                />
-                                <span className='min-w-0'>
-                                  <span className='block text-base font-bold text-zinc-800'>
-                                    {batch.name}
-                                  </span>
-                                  <span className='block text-base font-semibold text-zinc-500'>
-                                    {date(batch.startDate)}{' '}
-                                    –{' '}
-                                    {date(batch.endDate)}
-                                    {batch.firstClassAt && ` · ${label('First class', 'প্রথম ক্লাস')} ${date(batch.firstClassAt, true)}`}
-                                    {batch.classSchedule && ` · ${batch.classSchedule}`}
-                                    {batch.orientationDate && ` · ${label('Orientation', 'ওরিয়েন্টেশন')} ${date(batch.orientationDate, true)}`}
-                                    {batch.joinClosesAt
-                                      ? ` · ${label('Enrollment closes', 'ভর্তির শেষ সময়')} ${date(batch.joinClosesAt, true)}`
-                                      : ''}
-                                    {batch.seatsLeft !== null
-                                      ? ` · ${batch.seatsLeft} seat${batch.seatsLeft === 1 ? '' : 's'} left`
-                                      : ''}
-                                  </span>
-                                </span>
-                                {selected && <FiCheck aria-hidden='true' className='mt-1 h-5 w-5 shrink-0 text-[#E61C24]' />}
-                              </label>
-                            );
-                          })}
-                        </div>
-                      </>
-                    )}
-                  </div>
-                )}
-
-                {!isFree && (!course.requiresBatch || selectedBatch) && (
-                  <fieldset className='min-w-0'>
-                    <legend className='mb-3 font-bold'>{label('Payment options', 'পেমেন্টের বিকল্প')}</legend>
-                    <div className={`grid gap-3 ${course.plans.length >= 3 ? 'sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3' : course.plans.length === 2 ? 'sm:grid-cols-2' : ''} ${bestValuePlan ? 'pt-3' : ''}`}>
-                    {course.plans.map(option => {
-                      const selected = plan?.type === option.type;
-                      const months = PLAN_MONTHS[option.type];
-                      const saving = option.regularPrice && option.regularPrice > option.price ? option.regularPrice - option.price : 0;
-                      const period = months === 1
-                        ? label('/ month', '/ মাস')
-                        : months
-                          ? label(`/ ${months} months`, `/ ${months.toLocaleString(language)} মাস`)
-                          : '';
-                      const note = option.type === 'one_time'
-                        ? label('Pay once', 'একবার পরিশোধ')
-                        : months === 1
-                          ? label('Renews every month', 'প্রতি মাসে নবায়ন')
-                          : label(`Paid once every ${months} months`, `প্রতি ${months?.toLocaleString(language)} মাসে একবার পরিশোধ`);
-                      return (
-                        <label key={option.type} className={`relative flex cursor-pointer flex-col gap-2 rounded-lg p-4 transition-colors focus-within:ring-2 focus-within:ring-red-200 ${selected ? 'border-2 border-[#E61C24] bg-red-50' : 'border border-zinc-200 bg-white hover:border-red-300'}`}>
-                          <input type='radio' name='payment-plan' className='sr-only' checked={selected}
-                            onChange={() => { setSelection(current => ({ ...current, plan: option.type })); setTermsAccepted(false); }} />
-                          {bestValuePlan === option.type && (
-                            <span className='absolute -top-3 left-4 rounded-lg bg-[#E61C24] px-3 text-base font-semibold leading-6 text-white'>
-                              {label('Best value', 'সেরা মূল্য')}
-                            </span>
-                          )}
-                          <span className='flex items-center justify-between gap-2'>
-                            <span className={`text-base font-bold ${selected ? 'text-[#E61C24]' : 'text-zinc-800'}`}>
-                              {bn ? { one_time: 'এককালীন পেমেন্ট', monthly: 'প্রতি মাসে', two_month: 'প্রতি দুই মাসে', quarterly: 'প্রতি তিন মাসে' }[option.type] : paymentPlanLabels[option.type]}
-                            </span>
-                            {selected
-                              ? <FiCheckCircle aria-hidden='true' className='h-5 w-5 shrink-0 text-[#E61C24]' />
-                              : <span aria-hidden='true' className='h-5 w-5 shrink-0 rounded-full border-2 border-zinc-300' />}
-                          </span>
-                          <span className='flex flex-wrap items-baseline gap-x-2'>
-                            <span className={`text-2xl font-bold ${selected ? 'text-[#E61C24]' : 'text-zinc-900'}`}>{money(option.price)}</span>
-                            {period && <span className='text-base text-zinc-500'>{period}</span>}
-                            {saving > 0 && <del className='text-base text-zinc-400'>{money(option.regularPrice!)}</del>}
-                          </span>
-                          {(months && months > 1) || saving > 0 ? (
-                            <span className='flex flex-wrap items-center gap-2'>
-                              {months && months > 1 && (
-                                <span className='text-base text-zinc-600'>
-                                  {label('Per month', 'মাসে')} {money(Math.round(option.price / months))}
-                                </span>
-                              )}
-                              {saving > 0 && (
-                                <span className='rounded-lg bg-emerald-50 px-2 text-base font-semibold text-emerald-700'>
-                                  {label(`Save ${money(saving)}`, `${money(saving)} সাশ্রয়`)}
-                                </span>
-                              )}
-                            </span>
-                          ) : null}
-                          <span className={`mt-auto border-t pt-2 text-base ${selected ? 'border-[#E61C24]/20 text-[#E61C24]' : 'border-zinc-100 text-zinc-500'}`}>
-                            {note}
-                          </span>
-                        </label>
-                      );
-                    })}
-                    </div>
-                  </fieldset>
-                )}
-                {isFree && <p className='font-bold text-emerald-700'>{label('Free', 'ফ্রি')}</p>}
-                {selectedBatch && billingType && billingType !== 'one_time' && (
-                  <div className='space-y-3 rounded-lg border border-zinc-200 bg-white p-4'>
-                    <p>{label('Expected payments, including today', 'আজকের পেমেন্টসহ সম্ভাব্য পেমেন্ট সংখ্যা')} <strong>{expectedBatchPayments(new Date(selectedBatch.startDate), new Date(selectedBatch.endDate), billingType, new Date()).toLocaleString(language)}</strong></p>
-                    <p>{label('Next payment due', 'পরবর্তী পেমেন্টের তারিখ')} <strong>{date(firstBatchPaymentDue(new Date(selectedBatch.startDate), billingType, new Date()))}</strong></p>
-                    {user && (
-                      <label className='flex items-start gap-3'>
-                        <input type='checkbox' className='mt-1' checked={termsAccepted} onChange={event => setTermsAccepted(event.target.checked)} />
-                        {label('I understand and agree to the payment schedule. If a payment remains overdue, course access may be paused until I pay.', 'আমি পেমেন্টের সময়সূচি বুঝেছি এবং সম্মত আছি। পেমেন্ট বকেয়া থাকলে পরিশোধ না করা পর্যন্ত কোর্সে প্রবেশ সাময়িকভাবে বন্ধ হতে পারে।')}
-                      </label>
-                    )}
-                  </div>
-                )}
-
-                <div className='lg:hidden'>{renderCoupon('mobile')}</div>
-
-                <div>
-                <button
-                  type='submit'
-                  disabled={
-                    purchaseLoading || !plan || (!!user && billingType !== 'one_time' && !termsAccepted) ||
-                    (course.requiresBatch &&
-                      (batchesLoading || !selectedBatch))
-                  }
-                  className='w-full flex items-center justify-center gap-2 py-4 rounded-lg bg-[#E61C24] hover:bg-[#CC181F] text-white font-bold text-base transition-all select-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
-                >
-                  {purchaseLoading ? (
-                    <div className='h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin' />
-                  ) : (
-                    <>
-                      <FiZap className='h-5 w-5 fill-white' />
-                      <span>
-                        {!plan ? label('Select a payment option', 'একটি পেমেন্ট বিকল্প বেছে নিন') : !user ? label('Sign in to continue', 'সাইন ইন করে এগিয়ে যান') : isFree ? label('Next Step', 'পরবর্তী ধাপ') : `${label('Confirm enrollment', 'ভর্তি নিশ্চিত করুন')} (${money(finalPrice)})`}
-                      </span>
-                    </>
-                  )}
-                </button>
-                </div>
-              </form>
+          {checkoutSuccess && (
+            <div role='status' className='mt-4 flex flex-col items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-center text-emerald-800'>
+              <FiCheckCircle aria-hidden='true' className='h-7 w-7 text-emerald-600' />
+              <span className='text-lg font-bold'>{label('Enrollment confirmed', 'ভর্তি নিশ্চিত হয়েছে')}</span>
+              <span className='text-base font-semibold'>{checkoutSuccess}</span>
             </div>
+          )}
+
+          {/* Batch picker: only when the link came without a batch */}
+          {pickBatch && (
+            <div className='mt-4 rounded-lg border border-slate-200'>
+              <p className='flex items-center gap-4 px-4 py-3 font-medium text-[#4D4D4D]'>
+                <FaGraduationCap aria-hidden='true' className='h-4 w-4' />
+                {batchesLoading ? label('Checking batches…', 'ব্যাচ যাচাই করা হচ্ছে…') : label('Choose your course batch', 'কোর্স ব্যাচ নির্বাচন করুন')}
+              </p>
+              {!batchesLoading && openBatches.length === 0 && (
+                <p className='border-t border-slate-200 px-4 py-3 text-base font-semibold text-rose-600'>
+                  {label('Enrollment is closed. No batch is open for joining right now.', 'এই মুহূর্তে কোনো ব্যাচে ভর্তি খোলা নেই।')}
+                </p>
+              )}
+              {!batchesLoading && openBatches.length > 0 && (
+                <div className='flex flex-col gap-2 rounded-b-lg bg-gray-100 p-3' role='radiogroup' aria-label={label('Available batches', 'উপলব্ধ ব্যাচ')}>
+                  {openBatches.map((batch) => {
+                    const selected = batch.id === selectedBatchId;
+                    return (
+                      <label key={batch.id} className={`block cursor-pointer rounded-lg border-2 bg-white p-4 focus-within:ring-2 focus-within:ring-red-200 ${selected ? 'border-[#E61C24]' : 'border-gray-200 hover:border-[#E61C24]/40'}`}>
+                        <input type='radio' name='checkout-batch' value={batch.id} checked={selected} className='sr-only'
+                          onChange={() => { setSelectedBatchId(batch.id); setTermsAccepted(false); setShowBatchList(false); setCheckoutError(null); }} />
+                        <span className='block font-semibold text-gray-900'>{batch.name}</span>
+                        <span className='mt-1 flex items-center gap-2 text-base text-gray-500'>
+                          <FaCalendar aria-hidden='true' className='h-4 w-4 shrink-0' />
+                          {[batch.classSchedule, `${date(batch.startDate)} – ${date(batch.endDate)}`].filter(Boolean).join(' · ')}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Plan picker: only when the link came without a plan */}
+          {pickPlan && (
+            <fieldset className='mt-4 min-w-0'>
+              <legend className='font-semibold text-gray-700'>{label('Pay the way that suits you', 'সুবিধামতো ফি পরিশোধ করুন')}</legend>
+              <div className='mt-3 flex flex-col gap-2 rounded-lg bg-gray-100 p-3'>
+                {course.plans.map(option => {
+                  const selected = plan?.type === option.type;
+                  const optionQuote = selectedBatch ? quotePlan(option, selectedBatch) : null;
+                  return (
+                    <label key={option.type} className={`relative flex cursor-pointer gap-4 rounded-lg border-2 bg-white px-4 py-3 focus-within:ring-2 focus-within:ring-red-200 ${selected ? 'border-[#E61C24]' : 'border-gray-200 hover:border-[#E61C24]/40'}`}>
+                      <input type='radio' name='payment-plan' className='sr-only' checked={selected}
+                        onChange={() => { setSelection(current => ({ ...current, plan: option.type })); setTermsAccepted(false); setShowPlanList(false); setCheckoutError(null); }} />
+                      <FiFileText aria-hidden='true' className={`h-8 w-8 shrink-0 ${selected ? 'text-[#E61C24]' : 'text-gray-400'}`} />
+                      <span className='min-w-0'>
+                        <span className='flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-gray-900'>
+                          {planName(option.type)}
+                          {option.featured && (
+                            <span className='rounded-md bg-[#FDBF2D] px-2 text-base font-semibold text-[#0A163A]'>{label('Best value', 'সেরা মূল্য')}</span>
+                          )}
+                        </span>
+                        <span className='block text-xl font-bold text-gray-700'>
+                          {money(option.price)}
+                          {option.regularPrice && option.regularPrice > option.price && <del className='ml-1.5 text-lg font-normal text-gray-500'>{money(option.regularPrice)}</del>}
+                        </span>
+                        <span className='block'>{label('Course fee', 'কোর্স ফি')}: {money(optionQuote?.total ?? option.price)}</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
           )}
         </div>
 
-        {/* RIGHT COLUMN: STICKY COURSE SUMMARY CARD & COUPON APPLICATION */}
-        <div className='lg:col-span-5 relative z-10 w-full space-y-6 lg:sticky lg:top-32'>
-          {/* Sticky Course details widget */}
-          <div className='bg-white border border-zinc-200 rounded-lg overflow-hidden'>
-            {/* Banner image */}
-              <div className='aspect-video overflow-hidden bg-slate-50 border-b border-zinc-100 relative'>
-                <Image
-                  src={course.imageUrl || '/logo.png'}
-                  alt={course.imageUrl ? course.title : 'Canadian Nest School'}
-                  className={course.imageUrl ? 'object-cover' : 'object-contain p-10'}
-                  fill
-                  sizes='(min-width: 1024px) 40vw, 100vw'
-                />
-              </div>
-
-            <div className='p-6 space-y-6'>
-              {/* Category, Title, Instructor */}
-              <div className='space-y-2'>
-                {course.categoryName && (
-                  <span className='inline-block px-3 py-1 bg-[#E61C24]/10 rounded-lg font-bold text-xs text-[#E61C24] uppercase tracking-wide'>
-                    {course.categoryName}
-                  </span>
-                )}
-                <h2 className='text-xl sm:text-2xl font-bold text-zinc-800 tracking-tight leading-snug'>
-                  {course.title}
-                </h2>
-                <p className='text-base font-semibold text-zinc-500'>
-                  Instructed by{' '}
-                  <span className='font-bold text-zinc-800'>
-                    {course.instructorName}
-                  </span>
-                </p>
-              </div>
-
-              {/* Price list breakdown */}
-              <div className='border-t border-zinc-100 pt-5 space-y-3.5'>
-                <p className='text-base font-bold text-zinc-800'>
-                  {label('Payment summary', 'পেমেন্টের সারাংশ')}
-                </p>
-
-                {!plan && <p className='text-base text-zinc-600'>{label('Choose an available payment option to see the amount due.', 'পরিশোধযোগ্য পরিমাণ দেখতে একটি পেমেন্ট বিকল্প নির্বাচন করুন।')}</p>}
-                {plan && <div className='flex justify-between items-center text-base font-semibold text-zinc-600'>
-                  <span>
-                    {billingType === 'monthly'
-                      ? label('First month fee', 'প্রথম মাসের ফি')
-                      : billingType === 'quarterly'
-                        ? label('First quarter fee', 'প্রথম তিন মাসের ফি')
-                        : billingType === 'two_month'
-                          ? label('First two-month fee', 'প্রথম দুই মাসের ফি')
-                          : label('Base Course Price', 'কোর্সের মূল্য')}
-                  </span>
-                  <span className='font-bold text-zinc-800'>
-                    {!basePrice || basePrice === 0
-                      ? 'Free'
-                      : `৳${basePrice.toLocaleString(language)}${periodSuffix}`}
-                  </span>
-                </div>}
-
-                {plan && appliedCoupon && (
-                  <div className='flex justify-between items-center text-base font-semibold text-emerald-600'>
-                    <span className='flex items-center gap-1.5'>
-                      <FiTag className='h-4 w-4' />
-                      Promo code ({appliedCoupon.code})
-                    </span>
-                    <span className='font-bold'>
-                      -৳{discountAmount.toLocaleString(language)}
-                    </span>
-                  </div>
-                )}
-
-                {plan && <div className='border-t border-zinc-100 pt-3.5 flex justify-between items-center'>
-                  <span className='text-base font-bold text-zinc-800'>
-                    {label('Due today', 'আজ পরিশোধযোগ্য')}
-                  </span>
-                  <span className='text-3xl font-bold text-[#E61C24]'>
-                    {!finalPrice || finalPrice === 0
-                      ? 'Free'
-                      : `৳${finalPrice.toLocaleString(language)}`}
-                  </span>
-                </div>}
-                <div className='hidden lg:block'>{renderCoupon('desktop')}</div>
+        {/* RIGHT: payment details */}
+        <div className='min-w-0'>
+          <h2 className='text-lg font-bold'>{label('Payment details', 'পেমেন্ট ডিটেইলস')}</h2>
+          <div className='relative mt-2 rounded-lg border border-slate-200'>
+            {appliedCoupon && discountAmount > 0 && (
+              <span className='absolute left-0 top-0 flex items-center gap-2 rounded-br-lg rounded-tl-lg bg-orange-500 px-2 py-1 text-base text-white'>
+                <FiGift aria-hidden='true' className='h-4 w-4' />
+                {label('Discount', 'ছাড়')} ৳ {count(discountAmount)} /-
+              </span>
+            )}
+            <div className={`space-y-3 ${appliedCoupon && discountAmount > 0 ? 'pt-10' : 'pt-6'}`}>
+              {isFree ? (
+                <div className='flex justify-between gap-3 px-6'>
+                  <span className='text-gray-500'>{label('Course fee', 'কোর্স ফি')}</span>
+                  <span className='font-semibold text-emerald-700'>{label('Free', 'ফ্রি')}</span>
+                </div>
+              ) : plan ? (
+                <div className='flex justify-between gap-3 px-6'>
+                  <span className='text-gray-500'>{planName(plan.type)}{paymentCount > 1 && ` (${count(1)}/${count(paymentCount)} ${installments})`}</span>
+                  <span className='font-semibold'>{money(basePrice)}</span>
+                </div>
+              ) : (
+                <p className='px-6 text-gray-500'>{label('Choose a payment option to see the amount due.', 'পরিশোধযোগ্য পরিমাণ দেখতে একটি পেমেন্ট বিকল্প বেছে নিন।')}</p>
+              )}
+              {appliedCoupon && (
+                <div className='flex justify-between gap-3 px-6'>
+                  <span className='text-gray-500'>{label('Promo code', 'প্রোমো কোড')} ({appliedCoupon.code})</span>
+                  <span className='text-lg font-semibold text-[#18C081]'>-৳ {count(discountAmount)}</span>
+                </div>
+              )}
+              {!isFree && plan && (
+                <div className='px-6 pb-3'>
+                  {!couponOpen && !appliedCoupon ? (
+                    <button type='button' onClick={() => setCouponOpen(true)} className='flex items-center gap-2 font-medium text-[#E61C24] hover:underline'>
+                      <FiTag aria-hidden='true' className='h-5 w-5' />
+                      {label('Add a promo code', 'প্রোমো কোড যোগ করুন')}
+                    </button>
+                  ) : (
+                    <>
+                      <label htmlFor='checkout-coupon' className='sr-only'>{label('Promo code', 'প্রোমো কোড')}</label>
+                      <div className='flex gap-2'>
+                        <input
+                          type='text'
+                          id='checkout-coupon'
+                          autoFocus={!appliedCoupon}
+                          placeholder={label('Promo code', 'প্রোমো কোড')}
+                          value={couponCode}
+                          onChange={(e) => {
+                            const next = e.target.value.toUpperCase();
+                            setCouponCode(next);
+                            if (appliedCoupon && next.trim() !== appliedCoupon.code) {
+                              setAppliedCoupon(null);
+                              setCouponSuccess('');
+                            }
+                            setCouponError('');
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleApplyCoupon();
+                            }
+                          }}
+                          className='min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-base font-semibold uppercase outline-none focus:border-[#E61C24]'
+                        />
+                        {appliedCoupon ? (
+                          <button type='button' onClick={handleRemoveCoupon} className='rounded-lg border border-gray-300 px-4 font-semibold text-rose-600 hover:bg-rose-50'>
+                            {label('Remove', 'বাদ দিন')}
+                          </button>
+                        ) : (
+                          <button type='button' onClick={handleApplyCoupon} aria-busy={couponLoading}
+                            className='flex min-w-24 items-center justify-center rounded-lg bg-[#E61C24] px-4 font-semibold text-white hover:bg-[#CC181F]'>
+                            {couponLoading
+                              ? <span className='h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent' />
+                              : label('Apply', 'প্রয়োগ করুন')}
+                          </button>
+                        )}
+                      </div>
+                      {couponError && (
+                        <p role='alert' className='mt-2 flex items-center gap-1.5 font-semibold text-rose-600'>
+                          <FiAlertCircle aria-hidden='true' className='shrink-0' />{couponError}
+                        </p>
+                      )}
+                      {couponSuccess && appliedCoupon && (
+                        <p className='mt-2 flex items-center gap-1.5 font-semibold text-emerald-700'>
+                          <FiCheck aria-hidden='true' className='shrink-0' />{couponSuccess}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+              <div className='flex items-center justify-between gap-3 rounded-b-lg border-t border-gray-300 bg-gray-50 px-6 py-2'>
+                <span className='font-medium text-gray-700'>{label('Total', 'সর্বমোট')}</span>
+                <span className='text-lg font-bold text-gray-700'>{isFree ? label('Free', 'ফ্রি') : money(plan ? finalPrice : 0)}</span>
               </div>
             </div>
           </div>
+
+          {recurring && selectedBatch && quote && (
+            <div className='mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-blue-100 p-4'>
+              <p className='flex items-center gap-2 font-medium text-blue-800'>
+                <FiInfo aria-hidden='true' className='h-4 w-4 shrink-0 text-blue-400' />
+                {planName(billingType)} ({count(1)}/{count(paymentCount)} {installments})
+              </p>
+              <button type='button' onClick={openSchedule}
+                className={`flex items-center gap-2 font-medium ${termsAccepted ? 'text-emerald-700' : 'text-orange-600 hover:underline'}`}>
+                {termsAccepted ? <FiCheckCircle aria-hidden='true' className='h-4 w-4' /> : <FaRegCalendarAlt aria-hidden='true' className='h-4 w-4' />}
+                {termsAccepted ? label('Terms accepted', 'শর্তাবলী গৃহীত') : label('Accept the terms', 'শর্তাবলী গ্রহণ করুন')}
+              </button>
+            </div>
+          )}
+
+          <button
+            type='submit'
+            aria-busy={purchaseLoading}
+            disabled={course.requiresBatch && (batchesLoading || openBatches.length === 0)}
+            className='mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-[#E61C24] px-4 py-3 font-medium text-white transition-colors hover:bg-[#CC181F] disabled:cursor-not-allowed disabled:bg-[#E61C24]/40'
+          >
+            {purchaseLoading ? (
+              <span className='h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent' />
+            ) : (
+              <>
+                {user
+                  ? (isFree ? label('Confirm enrollment', 'ভর্তি নিশ্চিত করুন') : `${label('Pay', 'পেমেন্ট করুন')}${plan ? ` ${money(finalPrice)}` : ''}`)
+                  : label('Next step', 'পরবর্তী ধাপে')}
+                <FiArrowRight aria-hidden='true' className='h-4 w-4' />
+              </>
+            )}
+          </button>
+        </div>
+      </form>
+      )}
+      </div>
+    </section>
+
+    {/* Help line */}
+    <section className='bg-[#F8FAFC] py-12'>
+      <div className='container mx-auto px-4 sm:px-6'>
+        <div className='grid overflow-hidden rounded-lg bg-[#0A163A] md:grid-cols-2'>
+          <div className='flex flex-col justify-center gap-4 p-8 sm:p-12'>
+            <h2 className='text-2xl font-bold leading-snug text-white sm:text-3xl'>
+              {label('Need anything? Call Canadian Nest School', 'যেকোনো প্রয়োজনে, কল করুন Canadian Nest School-এ')}
+            </h2>
+            <p className='text-base text-slate-300'>
+              {label('Call our helpline with any question about your course or enrollment.', 'কোর্স বা ভর্তি সম্পর্কিত যেকোনো জিজ্ঞাসায় কল করুন আমাদের হেল্পলাইন নাম্বারে')}
+            </p>
+            <a href='tel:+8801739534707' className='inline-flex w-fit items-center gap-3 rounded-lg bg-[#FDBF2D] px-6 py-3 font-bold text-[#0A163A] hover:bg-[#f5b316]'>
+              <FiPhone aria-hidden='true' className='h-5 w-5' />
+              +880 17 3953 4707
+            </a>
+          </div>
+          <div className='relative hidden min-h-64 md:block'>
+            <Image src='/about-hero.png' alt='' fill sizes='50vw' className='object-cover' />
+          </div>
         </div>
       </div>
-    </div>
+    </section>
+
+      {/* Payment schedule + terms */}
+      <dialog ref={scheduleDialog} aria-labelledby='schedule-title'
+        className='fixed inset-0 m-auto h-fit max-h-[92dvh] w-[calc(100vw-1.5rem)] max-w-[730px] overflow-hidden rounded-lg bg-white p-0 backdrop:bg-black/80 open:flex open:flex-col'>
+        <div className='flex items-start justify-between gap-4 border-b border-slate-200 p-4 sm:px-6'>
+          <div className='min-w-0'>
+            <h2 id='schedule-title' className='text-xl font-semibold text-[#1A1A1A]'>{label('Payment schedule', 'ইন্সটলমেন্ট সময়সূচী')}</h2>
+            <p className='text-base text-gray-500'>{course.title}</p>
+          </div>
+          <button type='button' onClick={() => scheduleDialog.current?.close()} aria-label={label('Close', 'বন্ধ করুন')}
+            className='rounded-full bg-gray-50 p-2 text-[#4D4D4D] hover:bg-gray-100'>
+            <FiX aria-hidden='true' className='h-5 w-5' />
+          </button>
+        </div>
+        {quote && selectedBatch && plan && (
+          <div className='min-h-0 flex-1 space-y-6 overflow-y-auto p-4 sm:px-6'>
+            <dl className='space-y-3 rounded-lg bg-gray-50 px-5 py-4'>
+              {[
+                { icon: FaRegCalendarAlt, term: label('Payment period', 'ইন্সটলমেন্ট সময়সীমা'), value: `${count(batchDays)} ${label('days', 'দিন')}` },
+                { icon: FiCreditCard, term: label('Number of payments', 'ইন্সটলমেন্ট সংখ্যা'), value: `${count(paymentCount)} ${installments}` },
+                { icon: FiRepeat, term: label('Payments after today', 'পরবর্তী ইন্সটলমেন্ট'), value: `${count(paymentCount - 1)} ${installments}` },
+                { icon: FaRegCalendarAlt, term: label('Payment date', 'ইন্সটলমেন্ট পেমেন্ট তারিখ'), value: dueDay
+                    ? (interval === 1
+                        ? label(`Day ${dueDay} of each month`, `প্রতি মাসের ${count(dueDay)} তারিখ`)
+                        : label(`Day ${dueDay}, every ${interval} months`, `প্রতি ${count(interval)} মাস পর ${count(dueDay)} তারিখ`))
+                    : label('Paid once today', 'আজ একবারেই পরিশোধ') },
+              ].map(({ icon: Icon, term, value }) => (
+                <div key={term} className='flex items-center justify-between gap-3'>
+                  <dt className='flex items-center gap-2 text-gray-500'><Icon aria-hidden='true' className='h-4 w-4 shrink-0 text-[#E61C24]' />{term}</dt>
+                  <dd className='font-medium text-gray-800'>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className='overflow-hidden rounded-lg border border-slate-200'>
+              <table className='w-full text-left'>
+                <thead className='bg-gray-50 text-gray-500'>
+                  <tr>
+                    <th scope='col' className='p-3 font-medium'>{label('Payment no.', 'ইন্সটলমেন্ট নম্বর')}</th>
+                    <th scope='col' className='p-3 font-medium'>{label('Date', 'তারিখ')}</th>
+                    <th scope='col' className='p-3 font-medium'>{label('Status', 'স্ট্যাটাস')}</th>
+                  </tr>
+                </thead>
+                <tbody className='divide-y divide-gray-200 border-t border-gray-200 bg-white'>
+                  {quote.payments.map((due, index) => (
+                    <tr key={due.toISOString()}>
+                      <td className='p-3 font-medium text-gray-700'>{(index + 1).toLocaleString(language, { minimumIntegerDigits: 2 })}</td>
+                      <td className='p-3 font-medium text-gray-700'>{longDate(due)}</td>
+                      <td className='p-3'>
+                        {index === 0
+                          ? <span className='rounded-full bg-green-100 px-2 font-semibold text-green-800'>{label('Due today', 'আজ পরিশোধযোগ্য')}</span>
+                          : <span className='rounded-full bg-gray-100 px-2 font-semibold text-gray-600'>{label('Upcoming', 'পরবর্তী')}</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+        <div className='space-y-4 border-t border-gray-200 bg-white p-4 sm:px-6'>
+          <label className='flex items-start gap-3'>
+            <input type='checkbox' className='mt-1 h-4 w-4 shrink-0 accent-[#E61C24]' checked={scheduleTicked} onChange={event => setScheduleTicked(event.target.checked)} />
+            <span>
+              <span className='block text-gray-800'>{label('I understand and agree to the payment schedule', 'আমি ইন্সটলমেন্ট পরিশোধের সময়সূচী বুঝতে পেরেছি এবং সম্মত')}</span>
+              <span className='block text-gray-500'>{label('If a payment remains overdue, course access may be paused until I pay.', 'কোনো ইন্সটলমেন্ট বকেয়া থাকলে পরিশোধ না করা পর্যন্ত আমার কোর্স অ্যাক্সেস সাময়িকভাবে বন্ধ হতে পারে।')}</span>
+            </span>
+          </label>
+          <button type='button'
+            onClick={() => {
+              if (!scheduleTicked) return;
+              setTermsAccepted(true);
+              scheduleDialog.current?.close();
+              // Go on to sign-in / payment in the same click.
+              void handleCompletePurchase(undefined, { termsAccepted: true });
+            }}
+            aria-disabled={!scheduleTicked}
+            className={`flex w-full items-center justify-center gap-2 rounded-lg px-4 py-3 font-medium text-white ${scheduleTicked ? 'bg-[#E61C24] hover:bg-[#CC181F]' : 'cursor-not-allowed bg-[#E61C24]/40'}`}>
+            {label('Continue', 'চালিয়ে যান')}
+            <FiArrowRight aria-hidden='true' className='h-4 w-4' />
+          </button>
+        </div>
+      </dialog>
+
+      {/* Sign in, after reviewing the order */}
+      <dialog ref={authDialog} aria-label={label('Sign in to enroll', 'ভর্তি হতে সাইন ইন করুন')}
+        className='fixed inset-0 m-auto h-fit max-h-[92dvh] w-[calc(100vw-1.5rem)] max-w-lg overflow-y-auto rounded-lg bg-white p-0 backdrop:bg-black/80'>
+        <div className='flex justify-end px-3 pt-3'>
+          <button type='button' onClick={() => authDialog.current?.close()} aria-label={label('Close', 'বন্ধ করুন')}
+            className='rounded-full bg-gray-50 p-2 text-[#4D4D4D] hover:bg-gray-100'>
+            <FiX aria-hidden='true' className='h-5 w-5' />
+          </button>
+        </div>
+        <div className='px-6 pb-6'>
+          <MobileAuthFlow
+            variant='bare'
+            onSuccess={handleAuthSuccess}
+            heading={label('Sign in to enroll', 'ভর্তি হতে সাইন ইন করুন')}
+            subheading={label('Enter your mobile number. Your batch and payment choice are saved.', 'আপনার মোবাইল নম্বর দিন। আপনার ব্যাচ ও পেমেন্টের পছন্দ সংরক্ষিত থাকবে।')}
+            locale={bn ? 'bn' : 'en'}
+            signUpMethod='checkout_inline'
+          />
+        </div>
+      </dialog>
+    </>
   );
 }

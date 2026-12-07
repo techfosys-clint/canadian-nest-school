@@ -1,5 +1,16 @@
- 
+
+import dns from 'node:dns';
 import mongoose from 'mongoose';
+
+// On some Windows setups Node's resolver only sees 127.0.0.1 (no DNS server
+// there), so `mongodb+srv://` SRV lookups fail with ECONNREFUSED even though
+// the OS resolves fine. In development, fall back to public resolvers.
+if (process.env.NODE_ENV !== 'production') {
+  const servers = dns.getServers();
+  if (servers.length > 0 && servers.every((s) => s === '127.0.0.1' || s === '::1')) {
+    dns.setServers(['1.1.1.1', '8.8.8.8']);
+  }
+}
 
 const DATABASE_URL =
   process.env.DATABASE_URL || 'mongodb://127.0.0.1/canadian-nest-school';

@@ -23,6 +23,7 @@ import {
 } from 'react-icons/fi';
 import Swal from 'sweetalert2';
 import { formatBdDate, formatBdDateTime } from '@/lib/bdTime';
+import { AdminOverviewSkeleton } from '@/components/skeletons/admin';
 
 interface DashboardData {
   role: 'admin' | 'staff' | 'instructor';
@@ -299,16 +300,7 @@ export default function AdminDashboardPage() {
   };
 
   if (loading) {
-    return (
-      <div className='min-h-[70vh] flex items-center justify-center'>
-        <div className='flex flex-col items-center gap-4'>
-          <div className='h-10 w-10 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin' />
-          <p className='text-base font-bold text-slate-400'>
-            Loading Dashboard Data...
-          </p>
-        </div>
-      </div>
-    );
+    return <AdminOverviewSkeleton />;
   }
 
   if (error) {

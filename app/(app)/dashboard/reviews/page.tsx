@@ -12,6 +12,7 @@ import {
   FiPlus,
   FiStar,
 } from 'react-icons/fi';
+import { ReviewsSkeleton } from '@/components/skeletons/student';
 
 interface UserSession {
   id: string;
@@ -88,16 +89,7 @@ export default function ReviewsPage() {
   }, [router]);
 
   if (loading) {
-    return (
-      <div className='flex items-center justify-center min-h-[60vh]'>
-        <div className='flex flex-col items-center gap-4'>
-          <div className='h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin' />
-          <p className='text-base font-bold text-zinc-650'>
-            Loading reviews...
-          </p>
-        </div>
-      </div>
-    );
+    return <ReviewsSkeleton />;
   }
 
   if (!user) return null;

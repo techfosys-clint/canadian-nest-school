@@ -15,6 +15,7 @@ import {
 } from 'react-icons/fi'
 import Swal from 'sweetalert2'
 import { formatBdDate } from '@/lib/bdTime'
+import { AdminTableSkeleton } from '@/components/skeletons/admin'
 
 interface Enrollment {
   id: string
@@ -242,14 +243,7 @@ export default function ManageEnrollmentsPage() {
     .reduce((sum, e) => sum + e.pricePaid, 0)
 
   if (loading) {
-    return (
-      <div className="min-h-[70vh] flex items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-4">
-          <div className="h-10 w-10 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin" />
-          <p className="text-base font-bold text-slate-500">Loading Enrollment console...</p>
-        </div>
-      </div>
-    )
+    return <AdminTableSkeleton stats={4} cols={6} />
   }
 
   if (error) {

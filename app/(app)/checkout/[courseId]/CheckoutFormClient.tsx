@@ -30,6 +30,7 @@ import { MdSignalCellularAlt } from 'react-icons/md';
 import { paymentPlanLabels, paymentPlanLabelsBn, type PaymentPlan } from '@/lib/subscriptions/plans';
 import { quotePlan } from '@/lib/subscriptions/planQuote';
 import Swal from 'sweetalert2';
+import { CheckoutSkeleton } from '@/components/skeletons/public';
 
 interface CourseData {
   id: string;
@@ -474,16 +475,7 @@ export default function CheckoutFormClient({ course, initialSelection }: { cours
   const pickPlan = !isFree && (!course.requiresBatch || !!selectedBatch) && (showPlanList || !plan);
 
   if (loadingSession) {
-    return (
-      <div className='min-h-screen flex items-center justify-center bg-zinc-50'>
-        <div className='flex flex-col items-center gap-4'>
-          <div className='h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin' />
-          <p className='text-base font-bold text-zinc-600'>
-            {label('Loading checkout…', 'চেকআউট লোড হচ্ছে…')}
-          </p>
-        </div>
-      </div>
-    );
+    return <CheckoutSkeleton />;
   }
 
   const coursePath = `${bn ? '' : '/en'}/courses/${course.slug}`;

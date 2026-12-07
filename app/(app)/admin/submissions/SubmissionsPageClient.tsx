@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import { FiCheckCircle, FiClock, FiFileText, FiAward, FiEye, FiSearch, FiX, FiCheck } from 'react-icons/fi'
 import Swal from 'sweetalert2'
+import { TableRows } from '@/components/skeletons/primitives'
 
 interface SubmissionItem {
   id: string
@@ -243,10 +244,7 @@ export default function SubmissionsPageClient() {
       {/* Main Table Panel */}
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
         {loading ? (
-          <div className="p-12 flex flex-col items-center justify-center gap-4">
-            <div className="h-10 w-10 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin" />
-            <p className="text-base font-semibold text-slate-500">Loading submissions registry...</p>
-          </div>
+          <TableRows rows={6} cols={5} />
         ) : filtered.length === 0 ? (
           <div className="p-12 text-center text-slate-500 space-y-2">
             <FiFileText className="mx-auto h-12 w-12 text-slate-300" />

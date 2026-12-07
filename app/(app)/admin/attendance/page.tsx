@@ -13,6 +13,7 @@ import {
 } from 'react-icons/fi'
 import { bdTodayYmd, formatBdDate } from '@/lib/bdTime'
 import AdminDateField from '@/components/admin/AdminDateField'
+import { AdminAttendanceSkeleton } from '@/components/skeletons/admin'
 
 interface BatchItem {
   _id: string
@@ -222,14 +223,7 @@ export default function AttendanceAdminPage() {
   const attendanceRate = totalStudents > 0 ? Math.round((presentCount / totalStudents) * 100) : 0
 
   if (loading) {
-    return (
-      <div className="min-h-[70vh] flex items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-4">
-          <div className="h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin" />
-          <p className="text-base font-bold text-slate-600">Loading Attendance Workspace...</p>
-        </div>
-      </div>
-    )
+    return <AdminAttendanceSkeleton />
   }
 
   return (

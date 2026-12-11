@@ -18,6 +18,7 @@ import {
   FiUserPlus,
   FiX,
 } from 'react-icons/fi';
+import { permissionOptionsFor } from '@/lib/auth/adminAreas';
 
 interface StaffEditFormClientProps {
   initialStaff: {
@@ -71,22 +72,11 @@ export default function StaffEditFormClient({
 
   const handleRoleChange = (newRole: 'staff' | 'instructor' | 'admin') => {
     setRole(newRole);
-    if (newRole === 'staff') {
-      setPermissions(['reviews', 'categories', 'faqs', 'blogs', 'media']);
-    } else if (newRole === 'instructor') {
-      setPermissions(['courses', 'lessons']);
-      setShowOnInstructorsPage(true);
-    } else if (newRole === 'admin') {
-      setPermissions([
-        'courses',
-        'lessons',
-        'reviews',
-        'categories',
-        'faqs',
-        'blogs',
-        'media',
-      ]);
-    }
+    // Permissions only mean something per role: staff get page areas,
+    // instructors get extras such as moderating their own reviews, and
+    // admins already have everything.
+    setPermissions(newRole === 'staff' ? ['reviews', 'categories', 'faqs', 'blogs', 'media'] : []);
+    if (newRole === 'instructor') setShowOnInstructorsPage(true);
   };
 
   async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -526,28 +516,17 @@ export default function StaffEditFormClient({
           {role !== 'admin' && (
             <div className='flex flex-col gap-4 pt-6 border-t border-slate-100'>
               <div>
-                <label className='text-sm font-bold text-slate-700'>
+                <label className='text-base font-bold text-slate-700'>
                   Custom Page Permissions
                 </label>
-                <p className='text-xs font-medium text-slate-500 mt-1'>
-                  Configure exactly which pages this administrative account can
-                  read and write
+                <p className='text-base font-medium text-slate-500 mt-1'>
+                  {role === 'staff'
+                    ? 'Choose which console pages this staff account can open and change.'
+                    : 'Instructors already manage their own courses, batches and classes. Extra rights:'}
                 </p>
               </div>
               <div className='grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3'>
-                {[
-                  { key: 'courses', label: 'Courses Management' },
-                  { key: 'lessons', label: 'Lessons Syllabus' },
-                  { key: 'reviews', label: 'Reviews Moderate' },
-                  { key: 'reviews-own', label: 'Moderate My Reviews' },
-                  { key: 'categories', label: 'Categories' },
-                  { key: 'faqs', label: 'FAQs Landing' },
-                  { key: 'blogs', label: 'Blog Posts' },
-                  { key: 'media', label: 'Media Library' },
-                  { key: 'products', label: 'Shop Products' },
-                  { key: 'orders', label: 'Shop Orders' },
-                  { key: 'messages', label: 'Contact Messages' },
-                ].map((perm) => {
+                {permissionOptionsFor(role).map((perm) => {
                   const isChecked = permissions.includes(perm.key);
                   return (
                     <label
@@ -572,7 +551,7 @@ export default function StaffEditFormClient({
                         }}
                         className='h-4.5 w-4.5 rounded border-slate-300 text-rose-500 focus:ring-rose-500 cursor-pointer'
                       />
-                      <span className='text-sm font-bold'>{perm.label}</span>
+                      <span className='text-base font-bold'>{perm.label}</span>
                     </label>
                   );
                 })}

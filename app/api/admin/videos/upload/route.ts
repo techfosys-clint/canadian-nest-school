@@ -6,6 +6,7 @@ import { cookies } from 'next/headers'
 import { uploadToStorage } from '@/lib/storage'
 import { rateLimit } from '@/lib/rateLimit'
 import { detectUploadType, VIDEO_KINDS } from '@/lib/uploadTypes'
+import { canAccessArea } from '@/lib/auth/adminAreas'
 
 const MAX_VIDEO_SIZE = 500 * 1024 * 1024 // 500MB
 const ALLOWED_TYPES = ['video/mp4', 'video/webm', 'video/quicktime', 'application/x-mkvideo']
@@ -44,13 +45,13 @@ export async function POST(request: Request) {
     }
 
     const user = await User.findById(decoded.id).lean()
-    if (!user || !['admin', 'instructor'].includes(user.role)) {
+    if (!user || !(canAccessArea(user, 'lessons') || canAccessArea(user, 'courses'))) {
       return NextResponse.json(
         {
           success: false,
           error: 'Forbidden',
           code: 'INSUFFICIENT_PERMISSIONS',
-          message: 'Only admins and instructors can upload videos.',
+          message: 'You do not have permission to upload lesson videos.',
         },
         { status: 403 }
       )

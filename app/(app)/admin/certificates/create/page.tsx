@@ -1,8 +1,7 @@
 import React from 'react'
-import { redirect } from 'next/navigation'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { Course } from '@/lib/db/models/Course'
-import { getAuthorizedUser } from '@/lib/auth/auth'
+import { requireAdminPage } from '@/lib/auth/adminPage'
 import CreateCertificateClient from './CreateCertificateClient'
 
 export const metadata = {
@@ -15,8 +14,7 @@ export const dynamic = 'force-dynamic'
 export default async function CreateCertificatePage() {
   await connectToDatabase()
 
-  const user = await getAuthorizedUser(['admin', 'staff'], 'certificates')
-  if (!user) redirect('/login')
+  await requireAdminPage('certificates')
 
   const courseDocs = await Course.find()
     .select('title level summary')

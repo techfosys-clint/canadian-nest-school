@@ -1,13 +1,13 @@
 import React from 'react'
 import { redirect, notFound } from 'next/navigation'
-import { cookies } from 'next/headers'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { Course } from '@/lib/db/models/Course'
 import { Category } from '@/lib/db/models/Category'
 import { User } from '@/lib/db/models/User'
-import { verifyToken } from '@/lib/auth/auth'
 import CourseFormClient from '../../CourseFormClient'
 import { safeId } from '@/lib/db/safeId'
+import { requireAdminPage } from '@/lib/auth/adminPage'
+import { courseHasInstructor } from '@/lib/auth/staffScope'
 
 type Props = {
   params: Promise<{ id: string }>
@@ -20,16 +20,7 @@ export default async function EditCoursePage({ params }: Props) {
   await connectToDatabase()
 
   // 1. Session verification
-  const cookieStore = await cookies()
-  const payloadToken = cookieStore.get('payload-token')?.value
-
-  if (!payloadToken) redirect('/login')
-
-  const decoded = verifyToken(payloadToken)
-  if (!decoded || !decoded.id) redirect('/login')
-
-  const sessionUser = await User.findById(decoded.id).lean()
-  if (!sessionUser || !['admin', 'instructor'].includes(sessionUser.role)) redirect('/login')
+  const sessionUser = await requireAdminPage('courses')
 
   // 2. Fetch the course to edit
   const course = await Course.findById(safeId(id))
@@ -43,7 +34,13 @@ export default async function EditCoursePage({ params }: Props) {
   // Instructors can only edit their own courses
   if (
     sessionUser.role === 'instructor' &&
-    !(course as any).instructors?.some((inst: any) => inst?._id?.toString() === sessionUser._id.toString())
+    !courseHasInstructor(
+      {
+        instructor: (course as any).instructor?._id ?? (course as any).instructor,
+        instructors: ((course as any).instructors || []).map((inst: any) => inst?._id ?? inst),
+      },
+      sessionUser._id.toString(),
+    )
   ) {
     redirect('/admin/courses')
   }

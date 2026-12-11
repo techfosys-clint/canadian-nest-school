@@ -11,6 +11,7 @@ import { normalizePhone } from '@/lib/phone'
 import { cookies } from 'next/headers'
 import { parseProfileImage } from '@/lib/profileImage'
 import { getClientIp } from '@/lib/clientIp'
+import { sanitizePermissions } from '@/lib/auth/adminAreas'
 
 export async function POST(request: Request) {
   try {
@@ -229,7 +230,7 @@ export async function POST(request: Request) {
         designation: designation || undefined,
         showOnInstructorsPage:
           body.showOnInstructorsPage === true || targetRole === 'instructor',
-        permissions: permissions || [],
+        permissions: sanitizePermissions(targetRole, permissions),
         isSuperAdmin: isFirstAdmin,
       })
 

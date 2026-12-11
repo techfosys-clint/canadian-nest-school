@@ -1,13 +1,11 @@
 import React from 'react'
-import { notFound, redirect } from 'next/navigation'
-import { cookies } from 'next/headers'
+import { notFound } from 'next/navigation'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { Coupon } from '@/lib/db/models/Coupon'
 import { Course } from '@/lib/db/models/Course'
-import { User } from '@/lib/db/models/User'
-import { verifyToken } from '@/lib/auth/auth'
 import CouponFormClient from '../../CouponFormClient'
 import { safeId } from '@/lib/db/safeId'
+import { requireAdminPage } from '@/lib/auth/adminPage'
 
 type Props = {
   params: Promise<{ id: string }>
@@ -29,15 +27,7 @@ export default async function EditCouponPage({ params }: Props) {
   const { id } = await params
   await connectToDatabase()
 
-  const cookieStore = await cookies()
-  const payloadToken = cookieStore.get('payload-token')?.value
-  if (!payloadToken) redirect('/login')
-
-  const decoded = verifyToken(payloadToken)
-  if (!decoded?.id) redirect('/login')
-
-  const sessionUser = await User.findById(decoded.id).lean()
-  if (!sessionUser || !['admin', 'staff'].includes(sessionUser.role)) redirect('/login')
+  await requireAdminPage('coupons')
 
   // Fetch coupon
   const couponDoc = await Coupon.findById(safeId(id)).lean() as any

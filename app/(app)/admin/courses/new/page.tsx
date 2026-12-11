@@ -1,11 +1,9 @@
 import React from 'react'
-import { redirect } from 'next/navigation'
-import { cookies } from 'next/headers'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { Category } from '@/lib/db/models/Category'
 import { User } from '@/lib/db/models/User'
-import { verifyToken } from '@/lib/auth/auth'
 import CourseFormClient from '../CourseFormClient'
+import { requireAdminPage } from '@/lib/auth/adminPage'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,22 +11,7 @@ export default async function NewCoursePage() {
   await connectToDatabase()
 
   // 1. Session verification
-  const cookieStore = await cookies()
-  const payloadToken = cookieStore.get('payload-token')?.value
-
-  if (!payloadToken) {
-    redirect('/login')
-  }
-
-  const decoded = verifyToken(payloadToken)
-  if (!decoded || !decoded.id) {
-    redirect('/login')
-  }
-
-  const sessionUser = await User.findById(decoded.id).lean()
-  if (!sessionUser || !['admin', 'instructor'].includes(sessionUser.role)) {
-    redirect('/login')
-  }
+  const sessionUser = await requireAdminPage('courses')
 
   // 2. Fetch dependencies
   const [categoriesDocs, instructorsDocs] = await Promise.all([

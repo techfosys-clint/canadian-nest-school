@@ -1,12 +1,10 @@
 import React from 'react'
-import { notFound, redirect } from 'next/navigation'
-import { cookies } from 'next/headers'
+import { notFound } from 'next/navigation'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { Product } from '@/lib/db/models/Product'
-import { User } from '@/lib/db/models/User'
-import { verifyToken } from '@/lib/auth/auth'
 import ProductFormClient from '../../ProductFormClient'
 import { safeId } from '@/lib/db/safeId'
+import { requireAdminPage } from '@/lib/auth/adminPage'
 
 type Props = {
   params: Promise<{ id: string }>
@@ -28,15 +26,7 @@ export default async function EditProductPage({ params }: Props) {
   const { id } = await params
   await connectToDatabase()
 
-  const cookieStore = await cookies()
-  const payloadToken = cookieStore.get('payload-token')?.value
-  if (!payloadToken) redirect('/login')
-
-  const decoded = verifyToken(payloadToken)
-  if (!decoded?.id) redirect('/login')
-
-  const sessionUser = await User.findById(decoded.id).lean()
-  if (!sessionUser || !['admin', 'staff'].includes(sessionUser.role)) redirect('/login')
+  await requireAdminPage('products')
 
   const productDoc = await Product.findById(safeId(id)).select('+ebookPages').lean() as any
   if (!productDoc) notFound()

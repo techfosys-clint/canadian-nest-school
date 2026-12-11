@@ -9,6 +9,7 @@ import { User } from '@/lib/db/models/User'
 import { verifyToken } from '@/lib/auth/auth'
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
+import { canAccessArea } from '@/lib/auth/adminAreas'
 
 /**
  * GET /api/admin/courses
@@ -125,7 +126,7 @@ export async function POST(request: Request) {
     }
 
     const user = await User.findById(decoded.id).lean()
-    if (!user || !['admin', 'instructor'].includes(user.role)) {
+    if (!user || !canAccessArea(user, 'courses')) {
       return NextResponse.json(
         {
           success: false,

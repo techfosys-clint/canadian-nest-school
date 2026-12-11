@@ -9,6 +9,7 @@ import { cookies } from 'next/headers'
 import { LessonDeliveryError, saveDeliveryFields } from '@/lib/lessons/saveDelivery'
 import type { ILessonBatchSettings } from '@/lib/db/models/Lesson'
 import { revalidatePath } from 'next/cache'
+import { canAccessArea } from '@/lib/auth/adminAreas'
 
 async function authCheck() {
   const cookieStore = await cookies()
@@ -28,7 +29,7 @@ export async function PUT(
     const { id } = await params
     const user = await authCheck()
     if (!user) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 })
-    if (!['admin', 'instructor'].includes(user.role)) return NextResponse.json({ error: 'Forbidden.' }, { status: 403 })
+    if (!canAccessArea(user, 'lessons')) return NextResponse.json({ error: 'Forbidden.' }, { status: 403 })
 
     const lesson = await Lesson.findById(id)
     if (!lesson) return NextResponse.json({ error: 'Lesson not found.' }, { status: 404 })
@@ -125,7 +126,7 @@ export async function DELETE(
     const { id } = await params
     const user = await authCheck()
     if (!user) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 })
-    if (!['admin', 'instructor'].includes(user.role)) return NextResponse.json({ error: 'Forbidden.' }, { status: 403 })
+    if (!canAccessArea(user, 'lessons')) return NextResponse.json({ error: 'Forbidden.' }, { status: 403 })
 
     const lesson = await Lesson.findById(id)
     if (!lesson) return NextResponse.json({ error: 'Lesson not found.' }, { status: 404 })

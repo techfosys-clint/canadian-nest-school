@@ -4,6 +4,7 @@ import { User } from '@/lib/db/models/User'
 import { verifyToken, isSuperAdminAccount } from '@/lib/auth/auth'
 import { cookies } from 'next/headers'
 import { rateLimit } from '@/lib/rateLimit'
+import { sanitizePermissions } from '@/lib/auth/adminAreas'
 
 export async function DELETE(
   request: Request,
@@ -104,6 +105,9 @@ export async function PUT(
     if (!name || !email || !role) {
       return NextResponse.json({ error: 'Name, email, and role are required fields.' }, { status: 400 })
     }
+    if (!['admin', 'staff', 'instructor'].includes(role)) {
+      return NextResponse.json({ error: 'Role must be admin, staff or instructor.' }, { status: 400 })
+    }
 
     // 3. Find the user to edit
     const staffToEdit = await User.findById(id)
@@ -131,7 +135,7 @@ export async function PUT(
     staffToEdit.email = emailLower
     staffToEdit.phone = phone || undefined
     staffToEdit.role = role
-    staffToEdit.permissions = role === 'admin' ? ['courses', 'lessons', 'reviews', 'categories', 'faqs', 'blogs', 'media'] : (permissions || [])
+    staffToEdit.permissions = sanitizePermissions(role, permissions)
     staffToEdit.profilePic = profilePic || undefined
     staffToEdit.designation = designation || undefined
     if (bio !== undefined) {

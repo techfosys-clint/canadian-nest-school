@@ -6,7 +6,10 @@ import { getAuthorizedUser } from '@/lib/auth/auth'
 export async function GET() {
   try {
     await connectToDatabase()
-    const user = await getAuthorizedUser(['admin', 'staff'], 'media')
+    // Every console account picks images in its forms (course thumbnails,
+    // blog covers, profile photos), so listing is open to all of them.
+    // Deleting stays with the Media Library permission.
+    const user = await getAuthorizedUser(['admin', 'staff', 'instructor'])
     if (!user) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 })
 
     const media = await Media.find().sort({ createdAt: -1 }).lean()

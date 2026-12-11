@@ -1,14 +1,12 @@
 import React from 'react'
 import { taughtByFilter } from '@/lib/auth/staffScope'
-import { redirect, notFound } from 'next/navigation'
-import { cookies } from 'next/headers'
+import { notFound } from 'next/navigation'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { Lesson } from '@/lib/db/models/Lesson'
 import { Course } from '@/lib/db/models/Course'
-import { User } from '@/lib/db/models/User'
-import { verifyToken } from '@/lib/auth/auth'
 import LessonFormClient from '../../LessonFormClient'
 import { safeId } from '@/lib/db/safeId'
+import { requireAdminPage } from '@/lib/auth/adminPage'
 
 export const metadata = {
   title: 'Edit Lesson - Canadian Nest School Admin',
@@ -29,22 +27,7 @@ export default async function EditLessonPage({ params, searchParams }: Props) {
   const selectedBatch = typeof batchId === 'string' ? batchId : undefined
 
   // Session verification
-  const cookieStore = await cookies()
-  const payloadToken = cookieStore.get('payload-token')?.value
-
-  if (!payloadToken) {
-    redirect('/login')
-  }
-
-  const decoded = verifyToken(payloadToken)
-  if (!decoded || !decoded.id) {
-    redirect('/login')
-  }
-
-  const sessionUser = await User.findById(decoded.id).lean()
-  if (!sessionUser || !['admin', 'staff', 'instructor'].includes(sessionUser.role)) {
-    redirect('/login')
-  }
+  const sessionUser = await requireAdminPage('lessons')
 
   // Fetch lesson
   const lessonDoc = await Lesson.findById(safeId(id)).lean() as any

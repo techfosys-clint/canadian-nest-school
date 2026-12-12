@@ -11,7 +11,8 @@ export async function POST(request: Request) {
   try {
     await connectToDatabase()
 
-    const user = await getAuthorizedUser(['admin', 'staff', 'instructor'], 'media')
+    // Any console account may upload images from its own forms.
+    const user = await getAuthorizedUser(['admin', 'staff', 'instructor'])
     if (!user) {
       return NextResponse.json({ error: 'Forbidden: Insufficient permissions.' }, { status: 403 })
     }

@@ -21,6 +21,7 @@ import {
   FiXCircle,
 } from 'react-icons/fi';
 import Swal from 'sweetalert2';
+import { AdminProfileSkeleton } from '@/components/skeletons/admin';
 
 interface EnrollmentRow {
   id: string;
@@ -197,16 +198,7 @@ export default function UserDetailClient({ id }: { id: string }) {
   };
 
   if (loading) {
-    return (
-      <div className='flex items-center justify-center min-h-[60vh]'>
-        <div className='flex flex-col items-center gap-3'>
-          <div className='h-8 w-8 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin' />
-          <span className='text-sm font-bold text-slate-500'>
-            Loading user details...
-          </span>
-        </div>
-      </div>
-    );
+    return <AdminProfileSkeleton />;
   }
 
   if (error || !user) {

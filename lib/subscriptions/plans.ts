@@ -11,6 +11,8 @@ export type PaymentPlan = {
   type: PaymentPlanType
   price: number
   regularPrice?: number
+  /** Admin's pick for the "Best value" badge. At most one plan per course. */
+  featured?: boolean
   noticeStartOffsetDays?: number
   noticeEndOffsetDays?: number
   blockOffsetDays?: number
@@ -23,12 +25,14 @@ export function parsePaymentPlans(value: unknown): PaymentPlan[] | null {
   const plans: PaymentPlan[] = []
   for (const option of value) {
     if (!option || !paymentPlanTypes.includes(option.type) || plans.some(plan => plan.type === option.type)) return null
-    const { type, price, regularPrice, noticeStartOffsetDays, noticeEndOffsetDays, blockOffsetDays } = option
+    const { type, price, regularPrice, featured, noticeStartOffsetDays, noticeEndOffsetDays, blockOffsetDays } = option
+    if (featured !== undefined && typeof featured !== 'boolean') return null
     if (!Number.isFinite(price) || price < 0 || (price === 0 && (type !== 'one_time' || value.length !== 1))) return null
     if (regularPrice !== undefined && (!Number.isFinite(regularPrice) || regularPrice <= price || price === 0)) return null
     if ([noticeStartOffsetDays, noticeEndOffsetDays, blockOffsetDays].some(days => days !== undefined && (!Number.isSafeInteger(days) || days < 0))) return null
-    plans.push({ type, price, regularPrice, noticeStartOffsetDays, noticeEndOffsetDays, blockOffsetDays })
+    plans.push({ type, price, regularPrice, ...(featured ? { featured: true } : {}), noticeStartOffsetDays, noticeEndOffsetDays, blockOffsetDays })
   }
+  if (plans.filter(plan => plan.featured).length > 1) return null
   return plans
 }
 
@@ -71,10 +75,26 @@ export function nextBatchPaymentDue(previous: Date, type: Exclude<PaymentPlanTyp
   return new Date(boundary.getTime() + extension)
 }
 
-export function expectedBatchPayments(anchor: Date, end: Date, type: Exclude<PaymentPlanType, 'one_time'>, now: Date): number {
-  let count = 1
+/**
+ * Every payment a batch enrollment is expected to make: today's payment
+ * first, then each due date before the batch ends.
+ */
+export function batchPaymentSchedule(anchor: Date, end: Date, type: Exclude<PaymentPlanType, 'one_time'>, now: Date): Date[] {
+  const dates = [now]
   for (let due = firstBatchPaymentDue(anchor, type, now); due < end; due = nextBatchPaymentDue(due, type, anchor)) {
-    count++
+    dates.push(due)
   }
-  return count
+  return dates
+}
+
+export function expectedBatchPayments(anchor: Date, end: Date, type: Exclude<PaymentPlanType, 'one_time'>, now: Date): number {
+  return batchPaymentSchedule(anchor, end, type, now).length
+}
+
+/** Bangla names for the payment plans, as students see them at enrollment. */
+export const paymentPlanLabelsBn: Record<PaymentPlanType, string> = {
+  one_time: 'পুরো কোর্স একবারে',
+  monthly: 'মাসিক',
+  two_month: 'প্রতি দুই মাসে',
+  quarterly: 'প্রতি তিন মাসে',
 }

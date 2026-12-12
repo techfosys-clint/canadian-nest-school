@@ -16,6 +16,7 @@ import {
 } from 'react-icons/fi';
 import Swal from 'sweetalert2';
 import { formatBdDate, formatBdDateTime } from '@/lib/bdTime';
+import { TableRows } from '@/components/skeletons/primitives';
 
 interface Student {
   id: string;
@@ -679,12 +680,7 @@ export default function CertificatesPageClient() {
       {/* Requests table grid */}
       <div className='bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm'>
         {loading ? (
-          <div className='p-16 text-center'>
-            <div className='h-10 w-10 border-2 border-[#E61C24] border-t-transparent rounded-full animate-spin mx-auto' />
-            <p className='text-base font-semibold text-slate-400 mt-4'>
-              Loading certificate requests...
-            </p>
-          </div>
+          <TableRows rows={6} cols={5} />
         ) : filteredRequests.length === 0 ? (
           <div className='p-16 text-center space-y-4'>
             <FiAward className='h-12 w-12 text-slate-300 mx-auto' />

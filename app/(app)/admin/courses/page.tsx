@@ -1,9 +1,7 @@
 import React from 'react'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { Course } from '@/lib/db/models/Course'
-import { cookies } from 'next/headers'
-import { verifyToken } from '@/lib/auth/auth'
-import { redirect } from 'next/navigation'
+import { requireAdminPage } from '@/lib/auth/adminPage'
 import Link from 'next/link'
 import { FiPlus, FiBookOpen } from 'react-icons/fi'
 import CoursesGridClient from './CoursesGridClient'
@@ -43,22 +41,12 @@ export const metadata = {
 export default async function AdminCoursesPage() {
   await connectToDatabase()
 
-  // 1. Double check RBAC access on server level
-  const cookieStore = await cookies()
-  const payloadToken = cookieStore.get('payload-token')?.value
-
-  if (!payloadToken) {
-    redirect('/login')
-  }
-
-  const decoded = verifyToken(payloadToken)
-  if (!decoded || !decoded.id || !['admin', 'instructor'].includes(decoded.role)) {
-    redirect('/login')
-  }
+  // 1. Only accounts with the Courses area (instructors: their own courses)
+  const sessionUser = await requireAdminPage('courses')
 
   // 2. Fetch courses with Mongoose populates
   const coursesDocs = await Course.find(
-    decoded.role === 'instructor' ? taughtByFilter(String(decoded.id)) : {},
+    sessionUser.role === 'instructor' ? taughtByFilter(sessionUser._id.toString()) : {},
   )
     .populate('category')
     .populate('categories')
@@ -117,7 +105,7 @@ export default async function AdminCoursesPage() {
       </div>
 
       {/* Render the Client-Side Interactive Data Grid Component */}
-      <CoursesGridClient initialCourses={serializedCourses} userRole={decoded.role} />
+      <CoursesGridClient initialCourses={serializedCourses} userRole={sessionUser.role} />
 
     </div>
   )

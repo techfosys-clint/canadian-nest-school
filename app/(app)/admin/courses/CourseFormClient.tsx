@@ -3075,6 +3075,22 @@ export default function CourseFormClient({
                             onChange={event => updatePlan(type, { regularPrice: event.target.value === '' ? undefined : Number(event.target.value) })}
                             className='rounded-lg border border-slate-200 p-2' />
                         </label>
+                        {paymentPlans.length > 1 && (
+                          <label className='flex items-start gap-2 sm:col-span-2'>
+                            <input type='checkbox' className='mt-1.5' checked={!!plan.featured} onChange={event => {
+                              const on = event.target.checked;
+                              // Only one plan carries the badge.
+                              setPaymentPlans(plans => plans.map(option => ({
+                                ...option,
+                                featured: option.type === type ? on : (on ? false : option.featured),
+                              })));
+                            }} />
+                            <span>
+                              <span className='font-semibold'>Show &ldquo;Best value&rdquo; badge on this option</span>
+                              <span className='block text-slate-500'>Students see it in the enroll popup and at checkout. Only one option can have it.</span>
+                            </span>
+                          </label>
+                        )}
                         {type !== 'one_time' && ([
                           ['noticeStartOffsetDays', 'Show notice days before due', noticeStartOffsetDays],
                           ['noticeEndOffsetDays', 'Hide notice days after due', noticeEndOffsetDays],

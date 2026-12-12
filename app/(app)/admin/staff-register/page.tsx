@@ -1,7 +1,5 @@
 ﻿import React from 'react'
-import { cookies } from 'next/headers'
-import { redirect } from 'next/navigation'
-import { verifyToken } from '@/lib/auth/auth'
+import { requireAdminPage } from '@/lib/auth/adminPage'
 import { FiUserPlus } from 'react-icons/fi'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { User } from '@/lib/db/models/User'
@@ -15,18 +13,7 @@ export const metadata = {
 export const dynamic = 'force-dynamic'
 
 export default async function StaffRegisterPage() {
-  const cookieStore = await cookies()
-  const payloadToken = cookieStore.get('payload-token')?.value
-
-  if (!payloadToken) {
-    redirect('/admin/login')
-  }
-
-  const decoded = verifyToken(payloadToken)
-  if (!decoded || !decoded.id || decoded.role !== 'admin') {
-    // Only Root Admin is allowed to register new staff accounts
-    redirect('/admin')
-  }
+  await requireAdminPage('staff-register')
 
   await connectToDatabase()
   const staffDocs = await User.find({})

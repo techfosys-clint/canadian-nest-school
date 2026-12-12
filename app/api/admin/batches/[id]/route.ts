@@ -13,6 +13,7 @@ import {
   isBatchAcceptingStudents,
   isBatchJoinWindowOpen,
 } from '@/lib/batchCapacity'
+import { canAccessArea } from '@/lib/auth/adminAreas'
 
 type Props = {
   params: Promise<{ id: string }>
@@ -85,7 +86,7 @@ export async function PUT(request: Request, { params }: Props) {
     }
 
     const user = await User.findById(decoded.id).lean()
-    if (!user || !['admin', 'instructor'].includes(user.role)) {
+    if (!user || !canAccessArea(user, 'courses')) {
       return NextResponse.json({ error: 'Forbidden: Insufficient permissions.' }, { status: 403 })
     }
 
@@ -151,7 +152,8 @@ export async function PUT(request: Request, { params }: Props) {
     }
 
     if (name) batch.name = name
-    if (user.role === 'admin' && (instructors !== undefined || instructor)) {
+    // Instructors cannot change who teaches their batch; admins and staff can.
+    if (user.role !== 'instructor' && (instructors !== undefined || instructor)) {
       const team = instructors !== undefined ? parseInstructorIds(instructors) : parseInstructorIds([instructor])
       if (!team) {
         return NextResponse.json({ error: 'Choose at least one instructor.' }, { status: 400 })

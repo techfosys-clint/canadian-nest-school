@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers'
+import { missingForCertificate, PROFILE_FOR_CERTIFICATE_URL } from '@/lib/students/profileCompletion'
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyToken } from '@/lib/auth/auth'
 import {
@@ -128,6 +129,29 @@ export async function GET(request: NextRequest) {
       )
     }
 
+    // The certificate needs an English name and a photo. Sign-up skips both,
+    // so ask for them now if they are still missing.
+    {
+      const { Student } = await import('@/lib/db/models/Student')
+      const studentProfile = await Student.findById(userId)
+        .select('certificateName profilePic')
+        .lean<{ certificateName?: string; profilePic?: unknown }>()
+      if (studentProfile) {
+        const missing = missingForCertificate(studentProfile)
+        if (missing.length > 0) {
+          return NextResponse.json(
+            {
+              error: 'Complete your profile to receive the certificate.',
+              code: 'PROFILE_INCOMPLETE',
+              missing,
+              redirectTo: PROFILE_FOR_CERTIFICATE_URL,
+            },
+            { status: 403 },
+          )
+        }
+      }
+    }
+
     // Reviews submitted → approve/create the certificate row immediately.
     await syncCertificateRequestWithReviewGate(userId, courseId)
     const certificateRequest = await CertificateRequest.findOne({
@@ -152,13 +176,14 @@ export async function GET(request: NextRequest) {
     }
 
     const { Student } = await import('@/lib/db/models/Student')
-    let student = await Student.findById(userId).select('name').lean()
+    let student = await Student.findById(userId).select('name certificateName').lean()
     if (!student) {
       const { User } = await import('@/lib/db/models/User')
       student = await User.findById(userId).select('name').lean()
     }
 
-    const studentName = student?.name?.trim() || 'Student'
+    const studentName =
+      student?.certificateName?.trim() || student?.name?.trim() || 'Student'
     const completionDate =
       certificateRequest.updatedAt ||
       certificateRequest.createdAt ||

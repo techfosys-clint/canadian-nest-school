@@ -8,6 +8,7 @@ import { getAuthorizedUser, verifyToken } from '@/lib/auth/auth'
 import { cookies } from 'next/headers'
 import { allocateLessonOrder, LessonDeliveryError, saveDeliveryFields } from '@/lib/lessons/saveDelivery'
 import { revalidatePath } from 'next/cache'
+import { canAccessArea } from '@/lib/auth/adminAreas'
 
 /**
  * GET /api/admin/lessons
@@ -20,7 +21,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const courseId = searchParams.get('courseId')
 
-    const user = await getAuthorizedUser(['admin', 'instructor'])
+    const user = await getAuthorizedUser(['admin', 'staff', 'instructor'], 'lessons')
     if (!user) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 })
     const ownedCourses = user.role === 'instructor'
       ? await Course.find({ ...taughtByFilter(user._id.toString()), ...(courseId ? { _id: courseId } : {}) }).distinct('_id')
@@ -87,7 +88,7 @@ export async function POST(request: Request) {
     }
 
     const user = await User.findById(decoded.id).lean()
-    if (!user || !['admin', 'instructor'].includes(user.role)) {
+    if (!user || !canAccessArea(user, 'lessons')) {
       return NextResponse.json(
         {
           success: false,

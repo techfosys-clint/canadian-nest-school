@@ -13,6 +13,7 @@ import {
   FiUser,
 } from 'react-icons/fi'
 import Swal from 'sweetalert2'
+import { AdminFormSkeleton } from '@/components/skeletons/admin'
 
 export default function MyProfileClient() {
   const [loading, setLoading] = useState(true)
@@ -131,11 +132,7 @@ export default function MyProfileClient() {
   }
 
   if (loading) {
-    return (
-      <div className='container mx-auto px-6 py-12 text-base text-slate-500'>
-        Loading profile…
-      </div>
-    )
+    return <AdminFormSkeleton />
   }
 
   return (

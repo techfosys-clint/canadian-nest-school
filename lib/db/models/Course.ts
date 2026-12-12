@@ -140,6 +140,7 @@ const CourseSchema = new Schema<ICourse>(
         type: { type: String, enum: ['one_time', 'monthly', 'two_month', 'quarterly'], required: true },
         price: { type: Number, min: 0, required: true },
         regularPrice: Number,
+        featured: Boolean,
         noticeStartOffsetDays: Number,
         noticeEndOffsetDays: Number,
         blockOffsetDays: Number,

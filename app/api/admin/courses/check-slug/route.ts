@@ -2,10 +2,16 @@ import { NextResponse } from 'next/server'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { Course } from '@/lib/db/models/Course'
 import mongoose from 'mongoose'
+import { getStaffUser } from '@/lib/auth/staffScope'
+import { canAccessArea } from '@/lib/auth/adminAreas'
 
 export async function GET(request: Request) {
   try {
     await connectToDatabase()
+    const user = await getStaffUser()
+    if (!user || !canAccessArea(user, 'courses')) {
+      return NextResponse.json({ available: false, error: 'Unauthorized.' }, { status: 401 })
+    }
     const { searchParams } = new URL(request.url)
     const slug = searchParams.get('slug')
     const excludeId = searchParams.get('excludeId')

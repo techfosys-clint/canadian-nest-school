@@ -1,9 +1,8 @@
 import React from 'react'
-import { notFound, redirect } from 'next/navigation'
-import { cookies } from 'next/headers'
+import { notFound } from 'next/navigation'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { User } from '@/lib/db/models/User'
-import { verifyToken } from '@/lib/auth/auth'
+import { requireAdminPage } from '@/lib/auth/adminPage'
 import StaffEditFormClient from './StaffEditFormClient'
 import { safeId } from '@/lib/db/safeId'
 
@@ -27,12 +26,7 @@ export default async function EditStaffPage({ params }: Props) {
   const { id } = await params
   await connectToDatabase()
 
-  const cookieStore = await cookies()
-  const payloadToken = cookieStore.get('payload-token')?.value
-  if (!payloadToken) redirect('/admin/login')
-
-  const decoded = verifyToken(payloadToken)
-  if (!decoded?.id || decoded.role !== 'admin') redirect('/admin')
+  await requireAdminPage('staff-register')
 
   // Fetch the faculty member
   const staffDoc = await User.findById(safeId(id))

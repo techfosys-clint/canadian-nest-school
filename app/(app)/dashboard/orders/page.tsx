@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { FiPackage, FiMapPin, FiCheckCircle } from 'react-icons/fi'
 import { formatBdDate } from '@/lib/bdTime'
 import { fetchSession } from '@/lib/client/sessionUser';
+import { OrdersSkeleton } from '@/components/skeletons/student'
 
 interface UserSession {
   id: string
@@ -71,14 +72,7 @@ export default function MyOrdersPage() {
   }, [router])
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="flex flex-col items-center gap-4">
-          <div className="h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin" />
-          <p className="text-base font-bold text-zinc-650">Loading Your Orders...</p>
-        </div>
-      </div>
-    )
+    return <OrdersSkeleton />
   }
 
   if (!user) return null

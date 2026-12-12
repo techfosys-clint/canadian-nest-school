@@ -1,6 +1,8 @@
 'use client';
 
 import Image from 'next/image';
+import { AdminShellSkeleton } from '@/components/skeletons/admin';
+import { areaForPath, canAccessArea, type AdminArea } from '@/lib/auth/adminAreas';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
@@ -15,6 +17,7 @@ import {
   FiImage,
   FiLayout,
   FiList,
+  FiLock,
   FiLogOut,
   FiMail,
   FiMenu,
@@ -44,8 +47,7 @@ interface SidebarLink {
   label: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
-  roles: string[];
-  permission: string;
+  area: AdminArea;
 }
 
 interface SidebarGroup {
@@ -64,50 +66,43 @@ const NAV_GROUPS: SidebarGroup[] = [
         label: 'Courses',
         href: '/admin/courses',
         icon: FiBookOpen,
-        roles: ['admin', 'instructor'],
-        permission: 'courses',
+        area: 'courses',
       },
       {
         label: 'Categories',
         href: '/admin/categories',
         icon: FiBookmark,
-        roles: ['admin', 'staff'],
-        permission: 'categories',
+        area: 'categories',
       },
       {
         label: 'Lessons Syllabus',
         href: '/admin/lessons',
         icon: FiList,
-        roles: ['admin', 'instructor'],
-        permission: 'lessons',
+        area: 'lessons',
       },
       {
         label: 'Grading Submissions',
         href: '/admin/submissions',
         icon: FiFileText,
-        roles: ['admin', 'instructor'],
-        permission: 'lessons',
+        area: 'submissions',
       },
       {
         label: 'Live Classes',
         href: '/admin/live-classes',
         icon: FiRadio,
-        roles: ['admin', 'instructor'],
-        permission: 'live-classes',
+        area: 'live-classes',
       },
       {
         label: 'Attendance',
         href: '/admin/attendance',
         icon: FiList,
-        roles: ['admin', 'instructor'],
-        permission: 'attendance',
+        area: 'attendance',
       },
       {
         label: 'My Reviews',
         href: '/admin/my-reviews',
         icon: FiStar,
-        roles: ['admin', 'instructor'],
-        permission: 'courses',
+        area: 'my-reviews',
       },
     ],
   },
@@ -119,29 +114,25 @@ const NAV_GROUPS: SidebarGroup[] = [
         label: 'Enrollments',
         href: '/admin/enrollments',
         icon: FiUsers,
-        roles: ['admin', 'staff', 'instructor'],
-        permission: 'overview',
+        area: 'enrollments',
       },
       {
         label: 'Certificates',
         href: '/admin/certificates',
         icon: FiAward,
-        roles: ['admin', 'staff'],
-        permission: 'certificates',
+        area: 'certificates',
       },
       {
         label: 'Reviews',
         href: '/admin/reviews',
         icon: FiStar,
-        roles: ['admin', 'staff'],
-        permission: 'reviews',
+        area: 'reviews',
       },
       {
         label: 'Messages',
         href: '/admin/messages',
         icon: FiMail,
-        roles: ['admin', 'staff'],
-        permission: 'messages',
+        area: 'messages',
       },
     ],
   },
@@ -153,22 +144,19 @@ const NAV_GROUPS: SidebarGroup[] = [
         label: 'Blog Posts',
         href: '/admin/blogs',
         icon: FiFileText,
-        roles: ['admin', 'staff'],
-        permission: 'blogs',
+        area: 'blogs',
       },
       {
         label: 'FAQs',
         href: '/admin/faqs',
         icon: FiHelpCircle,
-        roles: ['admin', 'staff'],
-        permission: 'faqs',
+        area: 'faqs',
       },
       {
         label: 'Media Library',
         href: '/admin/media',
         icon: FiImage,
-        roles: ['admin', 'staff'],
-        permission: 'media',
+        area: 'media',
       },
     ],
   },
@@ -180,22 +168,19 @@ const NAV_GROUPS: SidebarGroup[] = [
         label: 'Coupons',
         href: '/admin/coupons',
         icon: FiTag,
-        roles: ['admin', 'staff'],
-        permission: 'coupons',
+        area: 'coupons',
       },
       {
         label: 'Shop Products',
         href: '/admin/products',
         icon: FiShoppingBag,
-        roles: ['admin', 'staff'],
-        permission: 'products',
+        area: 'products',
       },
       {
         label: 'Shop Orders',
         href: '/admin/orders',
         icon: FiPackage,
-        roles: ['admin', 'staff'],
-        permission: 'orders',
+        area: 'orders',
       },
     ],
   },
@@ -207,22 +192,19 @@ const NAV_GROUPS: SidebarGroup[] = [
         label: 'My Profile',
         href: '/admin/my-profile',
         icon: FiUser,
-        roles: ['admin', 'staff', 'instructor'],
-        permission: 'overview',
+        area: 'my-profile',
       },
       {
         label: 'Staff Registry',
         href: '/admin/staff-register',
         icon: FiUserPlus,
-        roles: ['admin'],
-        permission: 'staff-register',
+        area: 'staff-register',
       },
       {
         label: 'User Database',
         href: '/admin/users-db',
         icon: FiUsers,
-        roles: ['admin'],
-        permission: 'users-db',
+        area: 'users-db',
       },
     ],
   },
@@ -250,18 +232,7 @@ function NavGroup({
   onLinkClick?: () => void;
 }) {
   // Filter links by role/permission
-  const visibleLinks = group.links.filter((link) => {
-    if (user.role === 'admin') return true;
-    // A link only shows for roles its page and API accept. Ticked page
-    // permissions narrow what staff see; they can't open admin-only or
-    // staff-only pages to other roles (the server would refuse them).
-    if (!link.roles.includes(user.role)) return false;
-    if (user.role === 'staff' && user.permissions && user.permissions.length > 0) {
-      if (link.permission === 'overview') return true;
-      return user.permissions.includes(link.permission);
-    }
-    return true;
-  });
+  const visibleLinks = group.links.filter((link) => canAccessArea(user, link.area));
 
   const isGroupActive = visibleLinks.some(
     (l) => pathname.startsWith(l.href) && l.href !== '/admin',
@@ -434,6 +405,27 @@ function SidebarNav({
   );
 }
 
+/** Shown in place of a console page the signed-in account may not open. */
+function NoAccess() {
+  return (
+    <div className='container mx-auto px-6 py-16'>
+      <div className='bg-white border border-slate-200 rounded-lg p-10 text-center space-y-4'>
+        <FiLock className='h-10 w-10 text-slate-300 mx-auto' aria-hidden='true' />
+        <h1 className='text-2xl font-bold text-slate-800'>You don&apos;t have access to this page</h1>
+        <p className='text-base text-slate-500'>
+          Ask an admin to give your account this permission from Staff Registry.
+        </p>
+        <Link
+          href='/admin'
+          className='inline-flex items-center justify-center rounded-lg bg-[#E61C24] hover:bg-[#CC181F] px-5 py-2.5 text-base font-bold text-white transition-colors'
+        >
+          Back to dashboard
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminLayout({
   children,
 }: {
@@ -532,16 +524,7 @@ export default function AdminLayout({
   };
 
   if (loading) {
-    return (
-      <div className='min-h-screen flex items-center justify-center bg-slate-50'>
-        <div className='flex flex-col items-center gap-4'>
-          <div className='h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin' />
-          <p className='text-base font-bold text-slate-500'>
-            Verifying Admin Access...
-          </p>
-        </div>
-      </div>
-    );
+    return <AdminShellSkeleton pathname={pathname} />;
   }
 
   if (isPublicAdminRoute) {
@@ -549,6 +532,11 @@ export default function AdminLayout({
   }
 
   if (!user) return null;
+
+  // Hide pages outside this account's areas (typed URLs, old bookmarks).
+  // The page APIs refuse them too; this keeps the screen honest.
+  const pageArea = areaForPath(pathname);
+  const pageAllowed = !pageArea || canAccessArea(user, pageArea);
 
   return (
     <div className='h-screen bg-slate-50 flex font-sans overflow-hidden text-slate-800'>
@@ -695,7 +683,9 @@ export default function AdminLayout({
         </header>
 
         {/* Scrollable Page Content */}
-        <div className='flex-1 overflow-y-auto'>{children}</div>
+        <div className='flex-1 overflow-y-auto'>
+          {pageAllowed ? children : <NoAccess />}
+        </div>
       </div>
     </div>
   );

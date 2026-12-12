@@ -1,12 +1,10 @@
 import React from 'react'
-import { redirect, notFound } from 'next/navigation'
-import { cookies } from 'next/headers'
+import { notFound } from 'next/navigation'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { Category } from '@/lib/db/models/Category'
-import { User } from '@/lib/db/models/User'
-import { verifyToken } from '@/lib/auth/auth'
 import CategoryFormClient from '../../CategoryFormClient'
 import { safeId } from '@/lib/db/safeId'
+import { requireAdminPage } from '@/lib/auth/adminPage'
 
 export const metadata = {
   title: 'Edit Category - Canadian Nest School Admin',
@@ -24,22 +22,7 @@ export default async function EditCategoryPage({ params }: Props) {
   const { id } = await params
 
   // Session verification
-  const cookieStore = await cookies()
-  const payloadToken = cookieStore.get('payload-token')?.value
-
-  if (!payloadToken) {
-    redirect('/login')
-  }
-
-  const decoded = verifyToken(payloadToken)
-  if (!decoded || !decoded.id) {
-    redirect('/login')
-  }
-
-  const sessionUser = await User.findById(decoded.id).lean()
-  if (!sessionUser || !['admin', 'staff'].includes(sessionUser.role)) {
-    redirect('/login')
-  }
+  await requireAdminPage('categories')
 
   // Fetch category
   const catDoc = await Category.findById(safeId(id)).lean()

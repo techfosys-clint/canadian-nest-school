@@ -13,6 +13,7 @@ import {
 } from 'react-icons/fi'
 import { bdTodayYmd, formatBdDate } from '@/lib/bdTime'
 import AdminDateField from '@/components/admin/AdminDateField'
+import { AdminAttendanceSkeleton } from '@/components/skeletons/admin'
 
 interface BatchItem {
   _id: string
@@ -140,6 +141,11 @@ export default function AttendanceAdminPage() {
               const studentId = typeof rec.student === 'object' ? rec.student._id : rec.student
               recordMap[studentId] = rec.status
             })
+            // A log started by students pressing "Join" lists only those who
+            // joined; everyone else on the roster did not.
+            selectedBatch?.students?.forEach(student => {
+              if (!recordMap[student._id]) recordMap[student._id] = 'absent'
+            })
             setAttendanceRecords(recordMap)
           } else {
             // Initialize fresh sheet: all students default to "present"
@@ -217,14 +223,7 @@ export default function AttendanceAdminPage() {
   const attendanceRate = totalStudents > 0 ? Math.round((presentCount / totalStudents) * 100) : 0
 
   if (loading) {
-    return (
-      <div className="min-h-[70vh] flex items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-4">
-          <div className="h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin" />
-          <p className="text-base font-bold text-slate-600">Loading Attendance Workspace...</p>
-        </div>
-      </div>
-    )
+    return <AdminAttendanceSkeleton />
   }
 
   return (
@@ -239,7 +238,7 @@ export default function AttendanceAdminPage() {
           Instructor Attendance Log
         </h1>
         <p className="text-base font-semibold text-slate-400 mt-1">
-          Select an active intake batch, specify the class date, and record student attendance.
+          Select an active intake batch, specify the class date, and record student attendance. Students who press &ldquo;Join&rdquo; on a live class are marked present automatically; you can still change it here.
         </p>
       </div>
 

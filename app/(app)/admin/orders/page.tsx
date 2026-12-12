@@ -1,13 +1,10 @@
 import React from 'react'
-import { redirect } from 'next/navigation'
-import { cookies } from 'next/headers'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { Order } from '@/lib/db/models/Order'
 import '@/lib/db/models/Student'
 import '@/lib/db/models/Product'
-import { User } from '@/lib/db/models/User'
-import { verifyToken } from '@/lib/auth/auth'
 import OrdersPageClient from './OrdersPageClient'
+import { requireAdminPage } from '@/lib/auth/adminPage'
 
 export const metadata = {
   title: 'Shop Orders - Canadian Nest School Admin',
@@ -18,15 +15,7 @@ export const dynamic = 'force-dynamic'
 export default async function AdminOrdersPage() {
   await connectToDatabase()
 
-  const cookieStore = await cookies()
-  const payloadToken = cookieStore.get('payload-token')?.value
-  if (!payloadToken) redirect('/login')
-
-  const decoded = verifyToken(payloadToken)
-  if (!decoded?.id) redirect('/login')
-
-  const sessionUser = await User.findById(decoded.id).lean()
-  if (!sessionUser || !['admin', 'staff'].includes(sessionUser.role)) redirect('/login')
+  await requireAdminPage('orders')
 
   const orderDocs = await Order.find({
     paymentStatus: { $in: ['completed', 'pending', 'failed'] },

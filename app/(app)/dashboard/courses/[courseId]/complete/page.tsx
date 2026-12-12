@@ -19,6 +19,8 @@ import {
 } from 'react-icons/fi'
 import Swal from 'sweetalert2'
 import { fetchSession } from '@/lib/client/sessionUser';
+import { handleProfileIncomplete } from '@/lib/certificates/profileGate';
+import { CourseCompleteSkeleton } from '@/components/skeletons/student'
 
 interface InstructorItem {
   id: string
@@ -420,6 +422,7 @@ export default function CourseCompleteReviewPage() {
       const res = await fetch(`/api/certificates/download?courseId=${course.id}`)
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
+        if (await handleProfileIncomplete(data)) return
         if (data.code === 'REVIEWS_REQUIRED' || data.code === 'REVIEWS_REJECTED') {
           setStep(1)
           throw new Error(data.error || 'Please leave reviews before downloading.')
@@ -457,14 +460,7 @@ export default function CourseCompleteReviewPage() {
   }
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="flex flex-col items-center gap-4">
-          <div className="h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin" />
-          <p className="text-base font-bold text-zinc-600">Loading completion flow...</p>
-        </div>
-      </div>
-    )
+    return <CourseCompleteSkeleton />
   }
 
   if (!course) {

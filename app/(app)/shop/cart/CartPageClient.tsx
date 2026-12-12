@@ -13,6 +13,7 @@ import {
   FiShoppingBag,
   FiTrash2,
 } from 'react-icons/fi';
+import { CartSkeleton } from '@/components/skeletons/public';
 
 function formatPrice(price: number): string {
   return `৳${price.toLocaleString('en-BD')}`;
@@ -43,11 +44,7 @@ export default function CartPageClient() {
   );
 
   if (authLoading || !userId) {
-    return (
-      <div className='min-h-[50vh] flex items-center justify-center bg-[#f8fafc] pt-22'>
-        <div className='h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin' />
-      </div>
-    );
+    return <CartSkeleton />;
   }
 
   return (

@@ -21,6 +21,8 @@ import {
 } from 'react-icons/fi';
 import Swal from 'sweetalert2';
 import { formatBdDate } from '@/lib/bdTime';
+import { handleProfileIncomplete } from '@/lib/certificates/profileGate';
+import { TableRows } from '@/components/skeletons/primitives';
 
 interface CertificateItem {
   id: string;
@@ -100,6 +102,7 @@ export default function MyCertificatesPage() {
       );
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
+        if (await handleProfileIncomplete(data)) return;
         if (data.code === 'COURSE_INCOMPLETE') {
           throw new Error(
             data.error ||
@@ -397,12 +400,7 @@ export default function MyCertificatesPage() {
 
       <div className='bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden'>
         {loading ? (
-          <div className='p-12 flex flex-col items-center justify-center gap-4'>
-            <div className='h-10 w-10 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin' />
-            <p className='text-base font-semibold text-zinc-500 select-none'>
-              Loading credentials registry...
-            </p>
-          </div>
+          <TableRows rows={6} cols={4} />
         ) : certificates.length === 0 ? (
           <div className='p-12 text-center text-zinc-500 space-y-3 max-w-md mx-auto select-none'>
             <FiAward className='mx-auto h-12 w-12 text-zinc-300' />

@@ -24,6 +24,8 @@ import { fetchReviewGatesForCourses } from '@/lib/certificates/downloadClient';
 import type { CompletionReviewState } from '@/lib/reviews/completionGate';
 import CourseCardBadges from '@/components/dashboard/CourseCardBadges';
 import { fetchSession } from '@/lib/client/sessionUser';
+import { recordLiveJoin } from '@/lib/attendance/recordJoin';
+import { DashboardHomeSkeleton } from '@/components/skeletons/student';
 
 interface UserSession {
   id: string;
@@ -66,6 +68,9 @@ interface EnrollmentItem {
 
 interface LiveWebinar {
   id: string;
+  lessonId?: string;
+  courseId?: string;
+  batchId?: string | null;
   title: string;
   slug: string;
   courseTitle: string;
@@ -550,16 +555,7 @@ export default function StudentDashboard() {
   }, 0);
 
   if (loading) {
-    return (
-      <div className='min-h-screen flex items-center justify-center bg-[#f8f9fc]'>
-        <div className='flex flex-col items-center gap-4'>
-          <div className='h-12 w-12 border-4 border-[#E61C24] border-t-transparent rounded-full animate-spin' />
-          <p className='text-base font-bold text-zinc-650'>
-            Loading Student Space...
-          </p>
-        </div>
-      </div>
-    );
+    return <DashboardHomeSkeleton />;
   }
 
   if (!user) return null;
@@ -644,6 +640,7 @@ export default function StudentDashboard() {
               new Date(featuredLiveClass.liveDate!).getTime() <= now ? (
                 <a
                   href={featuredLiveClass.liveUrl}
+                  onClick={() => recordLiveJoin(featuredLiveClass.lessonId)}
                   target='_blank'
                   rel='noopener noreferrer'
                   className='inline-flex items-center justify-center gap-2 rounded-lg bg-[#E61C24] hover:bg-[#CC181F] px-5 py-2.5 text-base font-bold text-white transition-colors'
@@ -1030,6 +1027,7 @@ export default function StudentDashboard() {
                 new Date(featuredLiveClass.liveDate!).getTime() <= now ? (
                   <a
                     href={featuredLiveClass.liveUrl}
+                  onClick={() => recordLiveJoin(featuredLiveClass.lessonId)}
                     target='_blank'
                     rel='noopener noreferrer'
                     className='w-full inline-flex items-center justify-center gap-2 py-3 rounded-lg bg-[#E61C24] hover:bg-[#CC181F] text-white font-bold text-base transition-colors'

@@ -112,6 +112,9 @@ export async function GET() {
         .sort((a, b) => Number(a.liveDate) - Number(b.liveDate))
         .map((l: any) => ({
           id: l.deliveryBatchId ? `${l._id}-${l.deliveryBatchId}` : l._id.toString(),
+          lessonId: l._id.toString(),
+          courseId: String(l.course?._id ?? l.course),
+          batchId: l.deliveryBatchId ? String(l.deliveryBatchId) : null,
           title: l.title,
           slug: l.slug,
           courseTitle: l.course?.title || 'Unknown Course',
@@ -135,6 +138,9 @@ export async function GET() {
       .sort((a, b) => Number(a.liveDate) - Number(b.liveDate))
       .map((l: any) => ({
         id: l.deliveryBatchId ? `${l._id}-${l.deliveryBatchId}` : l._id.toString(),
+        lessonId: l._id.toString(),
+        courseId: String(l.course?._id ?? l.course),
+        batchId: l.deliveryBatchId ? String(l.deliveryBatchId) : null,
         title: l.title,
         slug: l.slug,
         courseTitle: l.course?.title || 'Unknown Course',

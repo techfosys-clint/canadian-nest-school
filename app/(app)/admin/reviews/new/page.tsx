@@ -1,13 +1,10 @@
 ﻿import React from 'react'
-import { redirect } from 'next/navigation'
-import { cookies } from 'next/headers'
 import { connectToDatabase } from '@/lib/db/mongodb'
 import { Course } from '@/lib/db/models/Course'
 import { Student } from '@/lib/db/models/Student'
-import { User } from '@/lib/db/models/User'
-import { verifyToken } from '@/lib/auth/auth'
 import ReviewFormClient from './ReviewFormClient'
 import { getCourseInstructorIds } from '@/lib/reviews/reviewPack'
+import { requireAdminPage } from '@/lib/auth/adminPage'
 
 export const metadata = {
   title: 'Add Review - Canadian Nest School Admin',
@@ -20,22 +17,7 @@ export default async function NewReviewPage() {
   await connectToDatabase()
 
   // 1. Session verification
-  const cookieStore = await cookies()
-  const payloadToken = cookieStore.get('payload-token')?.value
-
-  if (!payloadToken) {
-    redirect('/login')
-  }
-
-  const decoded = verifyToken(payloadToken)
-  if (!decoded || !decoded.id) {
-    redirect('/login')
-  }
-
-  const sessionUser = await User.findById(decoded.id).lean()
-  if (!sessionUser || !['admin', 'staff'].includes(sessionUser.role)) {
-    redirect('/login')
-  }
+  await requireAdminPage('reviews')
 
   // 2. Fetch dependencies
   const [coursesDocs, studentsDocs] = await Promise.all([

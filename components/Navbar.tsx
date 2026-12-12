@@ -143,25 +143,26 @@ export default function Navbar() {
       >
         <div className='container mx-auto px-6 h-22 flex items-center justify-between'>
           {/* Left Side: Logo */}
-          <Link href={href('/')} className='flex items-center group'>
+          <Link href={href('/')} className='flex shrink-0 items-center group'>
             <Image
               src='/logo.png'
               alt='Canadian Nest School'
-              className='h-15 w-auto object-contain transition-transform group-hover:scale-102 duration-300'
+              className='h-11 sm:h-15 w-auto object-contain transition-transform group-hover:scale-102 duration-300'
               width={200}
               height={100}
             />
           </Link>
 
           {/* Middle: Navigation Menu (Desktop) */}
-          <nav className='hidden lg:flex items-center gap-8 text-base font-semibold'>
+          {/* Full menu only where it fits on one line; below that, the drawer. */}
+          <nav className='hidden xl:flex items-center gap-7 2xl:gap-8 text-base font-semibold'>
             {NAV_LINKS.map((link) => {
               const active = isActive(link.match);
               return (
                 <Link
                   key={link.href}
                   href={href(link.href)}
-                  className={`relative pb-1.5 pt-1 transition-colors duration-200 group ${
+                  className={`relative whitespace-nowrap pb-1.5 pt-1 transition-colors duration-200 group ${
                     active
                       ? 'text-[#E61C24]'
                       : isScrolled
@@ -181,7 +182,7 @@ export default function Navbar() {
           </nav>
 
           {/* Right Side: Lang, Cart, User Icon & Mobile Toggle */}
-          <div className='flex items-center gap-3 sm:gap-4'>
+          <div className='flex shrink-0 items-center gap-3 sm:gap-4'>
             <div className='hidden sm:block'>
               <LanguageSwitcher />
             </div>
@@ -369,7 +370,7 @@ export default function Navbar() {
             {!loading && !user && (
               <Link
                 href='/register'
-                className='hidden sm:inline-flex items-center justify-center px-10 py-2.5 rounded-lg bg-[#E61C24] hover:bg-[#E61C24]/95 text-white font-bold text-base shadow-md shadow-[#E61C24]/15 hover:shadow-[#E61C24]/25 transition-all duration-300 cursor-pointer'
+                className='hidden sm:inline-flex items-center justify-center whitespace-nowrap px-7 py-2.5 rounded-lg bg-[#E61C24] hover:bg-[#E61C24]/95 text-white font-bold text-base shadow-md shadow-[#E61C24]/15 hover:shadow-[#E61C24]/25 transition-all duration-300 cursor-pointer'
               >
                 {messages.nav.register}
               </Link>
@@ -378,7 +379,7 @@ export default function Navbar() {
             {/* Mobile Menu Toggle Button */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className={`p-2 lg:hidden transition-colors ${
+              className={`p-2 xl:hidden transition-colors ${
                 isScrolled
                   ? 'text-zinc-500 hover:text-zinc-900'
                   : 'text-[#0A163A]/70 hover:text-[#0A163A]'
@@ -404,7 +405,7 @@ export default function Navbar() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileMenuOpen(false)}
-              className='fixed inset-0 bg-zinc-900/40 backdrop-blur-xs z-100 lg:hidden'
+              className='fixed inset-0 bg-zinc-900/40 backdrop-blur-xs z-100 xl:hidden'
             />
 
             {/* Sidebar Content Panel */}
@@ -413,7 +414,7 @@ export default function Navbar() {
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 250 }}
-              className='fixed inset-y-0 right-0 w-[300px] bg-white shadow-2xl z-100 flex flex-col lg:hidden border-l border-zinc-200'
+              className='fixed inset-y-0 right-0 w-[300px] bg-white shadow-2xl z-100 flex flex-col xl:hidden border-l border-zinc-200'
             >
               {/* Header inside the sidebar */}
               <div className='flex items-center justify-between p-6 border-b border-zinc-100'>

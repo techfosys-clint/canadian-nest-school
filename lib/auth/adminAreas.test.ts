@@ -26,11 +26,16 @@ describe('canAccessArea', () => {
   })
 
   it('never opens admin-only areas to staff, whatever they hold', () => {
-    const everything = { role: 'staff', permissions: ['overview', 'enrollments', 'users-db', 'staff-register'] }
-    expect(canAccessArea(everything, 'enrollments')).toBe(false)
+    const everything = { role: 'staff', permissions: ['overview', 'users-db', 'staff-register'] }
     expect(canAccessArea(everything, 'users-db')).toBe(false)
     expect(canAccessArea(everything, 'staff-register')).toBe(false)
     expect(canAccessArea(everything, 'my-reviews')).toBe(false)
+  })
+
+  it('opens Enrollments to staff with the permission and to instructors', () => {
+    expect(canAccessArea({ role: 'staff', permissions: ['enrollments'] }, 'enrollments')).toBe(true)
+    expect(canAccessArea(blogStaff, 'enrollments')).toBe(false)
+    expect(canAccessArea({ role: 'instructor', permissions: [] }, 'enrollments')).toBe(true)
   })
 
   it('refuses unknown roles and missing users', () => {

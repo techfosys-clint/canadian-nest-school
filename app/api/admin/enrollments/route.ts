@@ -9,6 +9,7 @@ import { cookies } from 'next/headers'
 import { Batch } from '@/lib/db/models/Batch'
 import { taughtByFilter } from '@/lib/auth/staffScope'
 import { batchesTaughtBy } from '@/lib/batches/instructors'
+import { canAccessArea } from '@/lib/auth/adminAreas'
 
 /**
  * GET /api/admin/enrollments
@@ -50,11 +51,9 @@ export async function GET(request: Request) {
 
     const user = await User.findById(decoded.id).lean()
     const role = user?.role
-    if (
-      !user ||
-      (user as any).status === 'suspended' ||
-      (role !== 'admin' && role !== 'staff' && role !== 'instructor')
-    ) {
+    // Same rule as the admin menu: admins, staff with the Enrollments
+    // permission, and instructors (limited to their own students below).
+    if (!user || (user as any).status === 'suspended' || !canAccessArea(user as any, 'enrollments')) {
       return NextResponse.json(
         {
           success: false,

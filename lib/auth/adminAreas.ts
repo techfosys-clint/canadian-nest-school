@@ -22,6 +22,7 @@ export const STAFF_PERMISSIONS = [
   { key: 'courses', label: 'Courses & Batches' },
   { key: 'lessons', label: 'Lessons & Submissions' },
   { key: 'live-classes', label: 'Live Classes' },
+  { key: 'enrollments', label: 'Enrollments' },
   { key: 'certificates', label: 'Certificates' },
   { key: 'reviews', label: 'Reviews Moderation' },
   { key: 'messages', label: 'Contact Messages' },
@@ -80,7 +81,9 @@ export const ADMIN_AREAS = {
   'sms-reminders': { roles: ['admin'] },
   products: { roles: ['admin', 'staff'], permission: 'products' },
   orders: { roles: ['admin', 'staff'], permission: 'orders' },
-  enrollments: { roles: ['admin'] },
+  // Instructors only get the students of their own courses and batches
+  // (see /api/admin/enrollments).
+  enrollments: { roles: ['admin', 'staff', 'instructor'], permission: 'enrollments' },
   'staff-register': { roles: ['admin'] },
   'users-db': { roles: ['admin'] },
 } satisfies Record<string, Area>

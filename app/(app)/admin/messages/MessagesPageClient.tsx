@@ -15,6 +15,7 @@ interface MessageItem {
   id: string;
   name: string;
   email: string;
+  phone: string;
   subject: string;
   message: string;
   locale: 'bn' | 'en';
@@ -172,6 +173,17 @@ export default function MessagesPageClient({
                     >
                       {m.email}
                     </a>
+                    {m.phone && (
+                      <>
+                        {' '}·{' '}
+                        <a
+                          href={`tel:${m.phone.replace(/[^\d+]/g, '')}`}
+                          className='text-[#E61C24] hover:underline'
+                        >
+                          {m.phone}
+                        </a>
+                      </>
+                    )}
                   </p>
                   <p className='text-base text-slate-400'>
                     {m.receivedAt} ·{' '}

@@ -4,8 +4,14 @@ import { ContactMessage } from '@/lib/db/models/ContactMessage'
 import { sendContactMessageEmail } from '@/lib/email'
 import { getClientIp } from '@/lib/clientIp'
 
-const LIMITS = { name: 120, email: 200, subject: 200, message: 5000 }
+const LIMITS = { name: 120, email: 200, phone: 20, subject: 200, message: 5000 }
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// 7 to 15 digits, allowing +, spaces, dashes and brackets (local or abroad).
+function isValidPhone(value: string) {
+  if (!/^\+?[\d\s()-]+$/.test(value)) return false
+  const digits = value.replace(/\D/g, '').length
+  return digits >= 7 && digits <= 15
+}
 
 // Simple per-IP throttle so the form can't be used to flood the inbox.
 // In-memory, so it resets on restart and is per server instance.
@@ -44,15 +50,19 @@ export async function POST(request: Request) {
 
   const name = clean(body.name, LIMITS.name)
   const email = clean(body.email, LIMITS.email).toLowerCase()
+  const phone = clean(body.phone, LIMITS.phone)
   const subject = clean(body.subject, LIMITS.subject)
   const message = clean(body.message, LIMITS.message)
   const locale = body.locale === 'en' ? 'en' : 'bn'
 
-  if (!name || !email || !subject || !message) {
+  if (!name || !email || !phone || !subject || !message) {
     return NextResponse.json({ error: 'All fields are required.' }, { status: 400 })
   }
   if (!EMAIL_RE.test(email)) {
     return NextResponse.json({ error: 'Invalid email address.' }, { status: 400 })
+  }
+  if (!isValidPhone(phone)) {
+    return NextResponse.json({ error: 'Invalid mobile number.' }, { status: 400 })
   }
 
   const ip = getClientIp(request.headers)
@@ -65,13 +75,14 @@ export async function POST(request: Request) {
 
   try {
     await connectToDatabase()
-    const doc = await ContactMessage.create({ name, email, subject, message, locale })
+    const doc = await ContactMessage.create({ name, email, phone, subject, message, locale })
 
     // The message is already saved, so an email failure doesn't fail the
     // request; the admin Messages page shows which ones weren't emailed.
     const emailSent = await sendContactMessageEmail({
       name,
       email,
+      phone,
       subject,
       message,
       receivedAt: doc.createdAt,

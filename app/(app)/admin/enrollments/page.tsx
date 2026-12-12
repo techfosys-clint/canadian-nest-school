@@ -55,6 +55,9 @@ export default function ManageEnrollmentsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
+  // What this account may do here: admins manage, staff view with fees,
+  // instructors view their own students only.
+  const [viewer, setViewer] = useState({ canManage: false, showFees: false, isInstructor: false })
 
   // Filters State
   const [searchQuery, setSearchQuery] = useState('')
@@ -65,12 +68,18 @@ export default function ManageEnrollmentsPage() {
     setError(null)
     try {
       const res = await fetch('/api/admin/enrollments', { cache: 'no-store' })
+      const json = await res.json().catch(() => null)
       if (!res.ok) {
-        throw new Error('Failed to load student enrollment records.')
+        throw new Error(json?.message || 'Failed to load student enrollment records.')
       }
-      const json = await res.json()
       if (json.success) {
         setEnrollments(json.data?.enrollments || json.enrollments || [])
+        const v = json.data?.viewer
+        setViewer({
+          canManage: Boolean(v?.canManage),
+          showFees: Boolean(v?.showFees),
+          isInstructor: v?.role === 'instructor',
+        })
       } else {
         throw new Error(json.error || 'Failed to fetch enrollments.')
       }
@@ -284,19 +293,27 @@ export default function ManageEnrollmentsPage() {
             >
               <FiArrowLeft className="h-5 w-5" />
             </Link>
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Manage Enrollments</h1>
+            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
+              {viewer.isInstructor ? 'My Students' : 'Manage Enrollments'}
+            </h1>
           </div>
           <p className="text-base font-semibold text-slate-500 mt-1 pl-7">
-            Search, filter, and unenroll active students from dynamic course subscriptions.
+            {viewer.isInstructor
+              ? 'Students enrolled in the courses and batches you teach.'
+              : viewer.canManage
+                ? 'Search, filter, and unenroll active students from dynamic course subscriptions.'
+                : 'Search and filter student enrollments.'}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            onClick={handleSyncEpsPayments}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#E61C24] hover:bg-[#CC181F] text-white font-semibold text-base transition-all duration-200 cursor-pointer"
-          >
-            Sync EPS Payments
-          </button>
+          {viewer.canManage && (
+            <button
+              onClick={handleSyncEpsPayments}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#E61C24] hover:bg-[#CC181F] text-white font-semibold text-base transition-all duration-200 cursor-pointer"
+            >
+              Sync EPS Payments
+            </button>
+          )}
           <button
             onClick={handleRefresh}
             disabled={refreshing}
@@ -309,7 +326,7 @@ export default function ManageEnrollmentsPage() {
       </div>
 
       {/* ─── Metrics Section (Sleek Borderless Grid) ─── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-5 ${viewer.isInstructor ? '' : 'lg:grid-cols-4'}`}>
         
         {/* Total Enrollments */}
         <div className="bg-white rounded-lg border border-slate-200 p-5 shadow-sm space-y-3">
@@ -335,6 +352,7 @@ export default function ManageEnrollmentsPage() {
           <p className="text-sm font-semibold text-emerald-500/80">Completed: {completedCount} accounts</p>
         </div>
 
+        {!viewer.isInstructor && (<>
         {/* Pending Transactions */}
         <div className="bg-white rounded-lg border border-slate-200 p-5 shadow-sm space-y-3">
           <div className="flex items-center justify-between">
@@ -358,6 +376,7 @@ export default function ManageEnrollmentsPage() {
           <p className="text-2xl font-bold text-slate-800 leading-tight">{refundedCount}</p>
           <p className="text-sm font-semibold text-rose-450">revoked student profiles</p>
         </div>
+        </>)}
 
       </div>
 
@@ -367,7 +386,7 @@ export default function ManageEnrollmentsPage() {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
           
           {/* Large search input */}
-          <div className="md:col-span-6 relative flex items-center">
+          <div className={`${viewer.isInstructor ? 'md:col-span-9' : 'md:col-span-6'} relative flex items-center`}>
             <input
               type="text"
               placeholder="Search student name, email, or course title..."
@@ -388,6 +407,7 @@ export default function ManageEnrollmentsPage() {
           </div>
 
           {/* Status filter */}
+          {!viewer.isInstructor && (
           <div className="md:col-span-3">
             <select
               value={statusFilter}
@@ -401,6 +421,7 @@ export default function ManageEnrollmentsPage() {
               <option value="refunded">Refunded / Canceled</option>
             </select>
           </div>
+          )}
 
           {/* Course filter */}
           <div className="md:col-span-3">
@@ -428,7 +449,7 @@ export default function ManageEnrollmentsPage() {
               Showing {filteredEnrollments.length} matching enrollments
             </p>
           </div>
-          {filteredEnrollments.length > 0 && (
+          {viewer.showFees && filteredEnrollments.length > 0 && (
             <span className="text-base font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/20">
               Net: {formatCurrency(netRevenue)}
             </span>
@@ -461,8 +482,8 @@ export default function ManageEnrollmentsPage() {
                   <th className="px-6 py-3.5">Course Purchased</th>
                   <th className="px-4 py-3.5 text-center">Enroll Date</th>
                   <th className="px-4 py-3.5 text-center">Status</th>
-                  <th className="px-6 py-3.5 text-right">Fee Paid</th>
-                  <th className="px-6 py-3.5 text-center">Actions</th>
+                  {viewer.showFees && <th className="px-6 py-3.5 text-right">Fee Paid</th>}
+                  {viewer.canManage && <th className="px-6 py-3.5 text-center">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-semibold">
@@ -500,11 +521,14 @@ export default function ManageEnrollmentsPage() {
                     </td>
 
                     {/* Price */}
+                    {viewer.showFees && (
                     <td className="px-6 py-4 text-right font-bold text-emerald-455">
                       {formatCurrency(e.pricePaid)}
                     </td>
+                    )}
 
                     {/* Actions */}
+                    {viewer.canManage && (
                     <td className="px-6 py-4 text-center">
                       <div className="inline-flex items-center gap-1">
                         {e.previewSlug && e.paymentStatus === 'completed' && (
@@ -536,6 +560,7 @@ export default function ManageEnrollmentsPage() {
                         </button>
                       </div>
                     </td>
+                    )}
 
                   </tr>
                 ))}

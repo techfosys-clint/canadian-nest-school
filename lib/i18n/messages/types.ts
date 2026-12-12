@@ -139,6 +139,10 @@ export type Messages = {
     nameLabel: string;
     namePlaceholder: string;
     emailPlaceholder: string;
+    mobileLabel: string;
+    mobilePlaceholder: string;
+    mobileInvalidTitle: string;
+    mobileInvalidText: string;
     subjectLabel: string;
     subjectPlaceholder: string;
     messageLabel: string;

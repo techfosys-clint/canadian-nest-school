@@ -325,6 +325,7 @@ export function getContactInboxEmail() {
 export async function sendContactMessageEmail(input: {
   name: string;
   email: string;
+  phone?: string;
   subject: string;
   message: string;
   receivedAt: Date;
@@ -339,6 +340,7 @@ export async function sendContactMessageEmail(input: {
 
   const name = escapeHtml(input.name);
   const email = escapeHtml(input.email);
+  const phone = input.phone ? escapeHtml(input.phone) : '';
   const subjectText = escapeHtml(input.subject);
   const message = escapeHtml(input.message).replace(/\r?\n/g, '<br />');
   const receivedAt = formatBdDateTime(input.receivedAt, { month: 'long' });
@@ -348,7 +350,8 @@ export async function sendContactMessageEmail(input: {
       <h2 style="color: #E61C24; margin: 0 0 16px; font-weight: bold;">New contact form message</h2>
       <div style="background-color: #f3f4f6; padding: 15px; border-radius: 8px; margin: 0 0 20px; border: 1px solid #e5e7eb;">
         <p style="margin: 6px 0; font-size: 16px;"><strong>Name:</strong> ${name}</p>
-        <p style="margin: 6px 0; font-size: 16px;"><strong>Email:</strong> <a href="mailto:${email}" style="color: #E61C24;">${email}</a></p>
+        <p style="margin: 6px 0; font-size: 16px;"><strong>Email:</strong> <a href="mailto:${email}" style="color: #E61C24;">${email}</a></p>${phone ? `
+        <p style="margin: 6px 0; font-size: 16px;"><strong>Mobile:</strong> <a href="tel:${phone.replace(/[^\d+]/g, '')}" style="color: #E61C24;">${phone}</a></p>` : ''}
         <p style="margin: 6px 0; font-size: 16px;"><strong>Subject:</strong> ${subjectText}</p>
         <p style="margin: 6px 0; font-size: 16px;"><strong>Received:</strong> ${receivedAt}</p>
       </div>

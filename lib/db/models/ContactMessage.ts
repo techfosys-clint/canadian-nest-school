@@ -3,6 +3,8 @@ import mongoose, { Schema, Document } from 'mongoose'
 export interface IContactMessage extends Document {
   name: string
   email: string
+  /** Visitor's mobile number. Older messages were sent without one. */
+  phone?: string
   subject: string
   message: string
   locale: 'bn' | 'en'
@@ -18,6 +20,7 @@ const ContactMessageSchema = new Schema<IContactMessage>(
   {
     name: { type: String, required: true, trim: true, maxlength: 120 },
     email: { type: String, required: true, trim: true, lowercase: true, maxlength: 200 },
+    phone: { type: String, trim: true, maxlength: 20 },
     subject: { type: String, required: true, trim: true, maxlength: 200 },
     message: { type: String, required: true, trim: true, maxlength: 5000 },
     locale: { type: String, enum: ['bn', 'en'], default: 'bn' },

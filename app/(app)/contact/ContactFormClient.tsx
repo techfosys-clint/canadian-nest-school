@@ -26,11 +26,21 @@ const infoContainerVariants = {
   }
 }
 
+// Same rule as the server: 7 to 15 digits, with optional +, spaces, dashes
+// or brackets, so local (017…) and international (+1 …) numbers both work.
+function isValidPhone(value: string) {
+  const trimmed = value.trim()
+  if (!/^\+?[\d\s()-]+$/.test(trimmed)) return false
+  const digits = trimmed.replace(/\D/g, '')
+  return digits.length >= 7 && digits.length <= 15
+}
+
 export default function ContactFormClient() {
   const { messages, locale } = useLocale()
   const t = messages.contact
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -39,11 +49,20 @@ export default function ContactFormClient() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name || !email || !subject || !message) {
+    if (!name || !email || !phone.trim() || !subject || !message) {
       Swal.fire({
         icon: 'warning',
         title: t.requiredTitle,
         text: t.requiredText,
+        confirmButtonColor: '#E61C24'
+      })
+      return
+    }
+    if (!isValidPhone(phone)) {
+      Swal.fire({
+        icon: 'warning',
+        title: t.mobileInvalidTitle,
+        text: t.mobileInvalidText,
         confirmButtonColor: '#E61C24'
       })
       return
@@ -54,7 +73,7 @@ export default function ContactFormClient() {
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, subject, message, locale, website }),
+        body: JSON.stringify({ name, email, phone, subject, message, locale, website }),
       })
       if (!res.ok) throw new Error(`Contact request failed: ${res.status}`)
 
@@ -70,6 +89,7 @@ export default function ContactFormClient() {
       // Reset form
       setName('')
       setEmail('')
+      setPhone('')
       setSubject('')
       setMessage('')
     } catch (err) {
@@ -219,6 +239,26 @@ export default function ContactFormClient() {
               </div>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            {/* Mobile Number */}
+            <div className="flex flex-col gap-2">
+              <label htmlFor="phone" className="text-base font-bold text-zinc-700">
+                {t.mobileLabel} <span className="text-red-400">*</span>
+              </label>
+              <input
+                id="phone"
+                maxLength={20}
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                required
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder={t.mobilePlaceholder}
+                className="w-full bg-[#f8fafc] border border-zinc-200 focus:border-[#E61C24] text-zinc-850 rounded-lg p-3 text-base font-semibold outline-none transition-all"
+              />
+            </div>
+
             {/* Subject */}
             <div className="flex flex-col gap-2">
               <label htmlFor="subject" className="text-base font-bold text-zinc-700">
@@ -234,6 +274,7 @@ export default function ContactFormClient() {
                 placeholder={t.subjectPlaceholder}
                 className="w-full bg-[#f8fafc] border border-zinc-200 focus:border-[#E61C24] text-zinc-850 rounded-lg p-3 text-base font-semibold outline-none transition-all"
               />
+            </div>
             </div>
 
             {/* Message */}

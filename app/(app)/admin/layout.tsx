@@ -119,7 +119,7 @@ const NAV_GROUPS: SidebarGroup[] = [
         label: 'Enrollments',
         href: '/admin/enrollments',
         icon: FiUsers,
-        roles: ['admin'],
+        roles: ['admin', 'staff', 'instructor'],
         permission: 'overview',
       },
       {
@@ -252,11 +252,15 @@ function NavGroup({
   // Filter links by role/permission
   const visibleLinks = group.links.filter((link) => {
     if (user.role === 'admin') return true;
-    if (user.permissions && user.permissions.length > 0) {
+    // A link only shows for roles its page and API accept. Ticked page
+    // permissions narrow what staff see; they can't open admin-only or
+    // staff-only pages to other roles (the server would refuse them).
+    if (!link.roles.includes(user.role)) return false;
+    if (user.role === 'staff' && user.permissions && user.permissions.length > 0) {
       if (link.permission === 'overview') return true;
       return user.permissions.includes(link.permission);
     }
-    return link.roles.includes(user.role);
+    return true;
   });
 
   const isGroupActive = visibleLinks.some(

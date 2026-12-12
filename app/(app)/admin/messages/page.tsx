@@ -39,6 +39,7 @@ export default async function MessagesPage() {
     id: m._id.toString(),
     name: m.name,
     email: m.email,
+    phone: m.phone || '',
     subject: m.subject,
     message: m.message,
     locale: m.locale === 'en' ? 'en' : 'bn',
@@ -49,6 +50,7 @@ export default async function MessagesPage() {
     id: string
     name: string
     email: string
+    phone: string
     subject: string
     message: string
     locale: 'bn' | 'en'

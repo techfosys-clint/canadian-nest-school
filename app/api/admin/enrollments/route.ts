@@ -6,10 +6,14 @@ import { Course } from '@/lib/db/models/Course'
 import { Enrollment } from '@/lib/db/models/Enrollment'
 import { verifyToken } from '@/lib/auth/auth'
 import { cookies } from 'next/headers'
+import { Batch } from '@/lib/db/models/Batch'
+import { taughtByFilter } from '@/lib/auth/staffScope'
+import { batchesTaughtBy } from '@/lib/batches/instructors'
 
 /**
  * GET /api/admin/enrollments
- * Fetch all enrollments (admin only) with optional search filter
+ * Fetch enrollments with optional search filter. Admins and staff see all;
+ * instructors see paid enrollments in the courses and batches they teach.
  * Returns standardized response format
  */
 export async function GET(request: Request) {
@@ -45,13 +49,18 @@ export async function GET(request: Request) {
     }
 
     const user = await User.findById(decoded.id).lean()
-    if (!user || user.role !== 'admin') {
+    const role = user?.role
+    if (
+      !user ||
+      (user as any).status === 'suspended' ||
+      (role !== 'admin' && role !== 'staff' && role !== 'instructor')
+    ) {
       return NextResponse.json(
         {
           success: false,
           error: 'Forbidden',
-          code: 'ADMIN_ONLY',
-          message: 'Only administrators can access enrollments.',
+          code: 'FORBIDDEN',
+          message: 'You do not have access to enrollments.',
         },
         { status: 403 }
       )
@@ -61,6 +70,21 @@ export async function GET(request: Request) {
     const searchQuery = searchParams.get('search') || ''
 
     const matchCriteria: any = {}
+    const conditions: any[] = []
+
+    // Instructors only see students who joined a course or batch they teach,
+    // and only paid enrollments (not pending or failed checkouts).
+    const isInstructor = role === 'instructor'
+    if (isInstructor) {
+      const [courseIds, batchIds] = await Promise.all([
+        Course.find(taughtByFilter(user._id.toString())).distinct('_id'),
+        Batch.find(batchesTaughtBy(user._id)).distinct('_id'),
+      ])
+      conditions.push({
+        $or: [{ course: { $in: courseIds } }, { batch: { $in: batchIds } }],
+      })
+      conditions.push({ paymentStatus: 'completed' })
+    }
 
     if (searchQuery) {
       // Escape regex special characters to prevent injection
@@ -81,11 +105,15 @@ export async function GET(request: Request) {
       }).select('_id').lean()
       const courseIds = matchingCourses.map((c) => c._id)
 
-      matchCriteria.$or = [
-        { student: { $in: studentIds } },
-        { course: { $in: courseIds } }
-      ]
+      conditions.push({
+        $or: [
+          { student: { $in: studentIds } },
+          { course: { $in: courseIds } }
+        ]
+      })
     }
+
+    if (conditions.length > 0) matchCriteria.$and = conditions
 
     const enrollments = await Enrollment.find(matchCriteria)
       .populate('student')
@@ -99,14 +127,18 @@ export async function GET(request: Request) {
       studentEmail: e.student && typeof e.student === 'object' ? e.student.email : '',
       courseTitle: e.course && typeof e.course === 'object' ? e.course.title : 'Unknown Course',
       previewSlug: e.course?.status === 'published' ? e.course.slug : null,
-      pricePaid: e.pricePaid || 0,
+      // Fees are for admins and staff; instructors only see who is enrolled.
+      pricePaid: isInstructor ? 0 : e.pricePaid || 0,
       paymentStatus: e.paymentStatus,
       createdAt: e.createdAt,
     }))
 
     return NextResponse.json({
       success: true,
-      data: { enrollments: formattedEnrollments },
+      data: {
+        enrollments: formattedEnrollments,
+        viewer: { role, canManage: role === 'admin', showFees: !isInstructor },
+      },
     })
   } catch (error: any) {
     console.error('GET /api/admin/enrollments error:', error)
